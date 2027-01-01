@@ -74,3 +74,68 @@ create policy "ses années" on public.myyears_annees for all to authenticated
   using (proprietaire = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())))
   with check (proprietaire = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())));
 revoke all on public.myyears_annees from anon;
+
+-- Le rappel doux de la semaine. La fonction d'envoi est dans base/fonctions/rappel (à déployer sous le nom
+-- « myyears-rappel », sans vérification JWT : elle vérifie elle-même qui appelle). Extensions pg_cron et pg_net.
+create table public.myyears_rappels (
+  personne uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  actif boolean not null default true,
+  jour int not null default 0 check (jour between 0 and 6),
+  heure int not null default 19 check (heure between 0 and 21),
+  dernier date
+);
+create table public.myyears_abonnements (
+  endpoint text primary key check (endpoint like 'https://%' and length(endpoint) < 2000),
+  personne uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  cree_le timestamptz not null default now()
+);
+create index on public.myyears_abonnements (personne);
+create table public.myyears_cles (
+  id int primary key default 1 check (id = 1),
+  publique text,
+  privee text,
+  minuteur text not null default encode(extensions.gen_random_bytes(32), 'hex')
+);
+insert into public.myyears_cles default values;
+
+alter table public.myyears_rappels enable row level security;
+alter table public.myyears_abonnements enable row level security;
+alter table public.myyears_cles enable row level security;
+revoke all on public.myyears_rappels, public.myyears_abonnements, public.myyears_cles from anon, authenticated;
+grant select, insert, update, delete on public.myyears_rappels, public.myyears_abonnements to authenticated;
+grant select, insert, update, delete on public.myyears_rappels, public.myyears_abonnements, public.myyears_cles to service_role;
+grant select on public.myyears_moments, public.acces to service_role;
+create policy "son rappel" on public.myyears_rappels for all to authenticated
+  using (personne = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())))
+  with check (personne = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())));
+create policy "ses appareils" on public.myyears_abonnements for all to authenticated
+  using (personne = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())))
+  with check (personne = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())));
+
+create function public.myyears_rappels_dus(p_maintenant timestamp default now() at time zone 'Europe/Paris') returns setof uuid
+language sql stable set search_path = '' as $$
+  select r.personne from public.myyears_rappels r
+  where r.actif
+    and extract(dow from p_maintenant) = r.jour
+    and extract(hour from p_maintenant) between r.heure and r.heure + 2
+    and (r.dernier is null or r.dernier < p_maintenant::date)
+    and exists (select 1 from public.myyears_abonnements a where a.personne = r.personne)
+    and not exists (select 1 from public.myyears_moments m where m.proprietaire = r.personne
+                    and m.cree_le > (p_maintenant at time zone 'Europe/Paris') - interval '6 days')
+$$;
+revoke execute on function public.myyears_rappels_dus(timestamp) from public, anon, authenticated;
+grant execute on function public.myyears_rappels_dus(timestamp) to service_role;
+
+create schema if not exists prive;
+revoke all on schema prive from public;
+create function prive.myyears_lance_rappel(p_url text) returns void language plpgsql set search_path = '' as $$
+begin
+  if exists (select 1 from public.myyears_rappels_dus()) then
+    perform net.http_post(url := p_url, body := '{}'::jsonb, timeout_milliseconds := 20000,
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-minuteur', (select minuteur from public.myyears_cles)));
+  end if;
+end $$;
+revoke execute on function prive.myyears_lance_rappel(text) from public;
+select cron.schedule('myyears-rappel', '5 * * * *', $$select prive.myyears_lance_rappel('https://<projet>.supabase.co/functions/v1/myyears-rappel')$$);

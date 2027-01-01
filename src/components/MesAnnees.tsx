@@ -23,13 +23,13 @@ function tranche(a: number) {
     .replace(/ id="([^"]+)"/g, ` id="t$1-${a}"`).replace(/url\(#([^)]+)\)/g, `url(#t$1-${a})`);
 }
 
-type Props = { annees: number[]; choisie: number; onChoisir: (a: number) => void; onOuvrir: (a: number) => void; onBoucle?: () => void };
+type Props = { annees: number[]; choisie: number; onChoisir: (a: number) => void; onOuvrir: (a: number) => void; onBoucle?: () => void; onRappel: () => void };
 
 /**
  * Le livre choisi est en grand, les autres sont rangés. Quand on glisse, c'est le même livre
  * qui grandit depuis l'étagère pendant que l'autre rétrécit jusqu'à sa place, en suivant le doigt.
  */
-export default function MesAnnees({ annees, choisie, onChoisir, onOuvrir, onBoucle }: Props) {
+export default function MesAnnees({ annees, choisie, onChoisir, onOuvrir, onBoucle, onRappel }: Props) {
   const d = useManque();
   // L'étagère a quatre places : au-delà, on montre les quatre autour du livre choisi.
   const debut = Math.max(0, Math.min(annees.indexOf(choisie) - 1, annees.length - 4));
@@ -146,6 +146,13 @@ export default function MesAnnees({ annees, choisie, onChoisir, onOuvrir, onBouc
           }}
           onPointerUp={fin} onPointerCancel={fin}
           style={{ position: 'absolute', left: 0, top: 80, width: 390, height: 520 - d, zIndex: 60, cursor: 'grab', touchAction: 'pan-y', userSelect: 'none' }} />
+        <button aria-label="Régler le rappel" onClick={onRappel} className="abs"
+          style={{ left: 328, top: 24, width: 50, height: 50, padding: 0, zIndex: 70, background: '#fff', border: `4.5px solid ${ENCRE}`, boxShadow: `4px 4px 0 ${ENCRE}` }}>
+          <svg viewBox="0 0 41 41" width={41} height={41} aria-hidden="true">
+            <path d="M9 29C13 25 11 12 20.5 10S28 25 32 29Z" fill="#FFE600" stroke={ENCRE} strokeWidth={3.5} strokeLinejoin="round" />
+            <path d="M17 33Q20.5 37 24 33M20.5 6V10" stroke={ENCRE} strokeWidth={3.5} strokeLinecap="round" fill="none" />
+          </svg>
+        </button>
         {onBoucle && vues[courant] === choisie && (
           <button className="gros abs" style={{ left: 12, top: 540 - d, zIndex: 70, fontSize: 16 }} onClick={onBoucle}>Entrer dans la boucle temporelle</button>
         )}

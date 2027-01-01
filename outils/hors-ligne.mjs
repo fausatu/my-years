@@ -14,6 +14,10 @@ writeFileSync(join(racine, 'version.txt'), process.env.GITHUB_SHA || 'local');
 writeFileSync(join(racine, 'sw.js'), `const C='my-years-${version}',F=${JSON.stringify(liste)};
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(k=>k.startsWith('my-years-')&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('push',e=>{let m={};try{m=e.data.json()}catch{}
+ e.waitUntil(self.registration.showNotification(m.titre||'My Years',{body:m.texte||'',icon:'icones/icone-192.png',tag:'rappel'}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();
+ e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(c=>{const ici=c.find(x=>x.url.startsWith(self.registration.scope));return ici?ici.focus():self.clients.openWindow(self.registration.scope)}))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
  e.respondWith(fetch(r,{cache:'no-cache'}).catch(async()=>await caches.match(r,{ignoreSearch:true})||(r.mode==='navigate'?caches.match('./'):Response.error())))});
 `);

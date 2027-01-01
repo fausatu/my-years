@@ -16,6 +16,7 @@ import FormGoal from './goals/FormGoal';
 import Mur from './goals/Mur';
 import MesAnnees from './MesAnnees';
 import Fin from './fin/Fin';
+import Rappel from './Rappel';
 import OpenCase from './OpenCase';
 import { Connexion, Verrou } from './Porte';
 
@@ -92,7 +93,7 @@ type Vue =
   | { ecran: 'livre' } | { ecran: 'ajout'; goal?: string; phrase?: string }
   | { ecran: 'case'; id: string; retour?: string } | { ecran: 'modif'; id: string; retour?: string }
   | { ecran: 'goals' } | { ecran: 'goal'; id: string } | { ecran: 'goalForm'; id?: string }
-  | { ecran: 'annees' } | { ecran: 'fin' };
+  | { ecran: 'annees' } | { ecran: 'fin' } | { ecran: 'rappel' };
 
 function Annee() {
   const d = useManque();
@@ -177,6 +178,8 @@ function Annee() {
     return <Fin depot={depot} annee={an} moments={moments} goals={goals} enveloppe={infos.enveloppe} onFermer={fermerFin} onEmmener={emmener} />;
   }
 
+  if (vue.ecran === 'rappel') return <Rappel onFermer={() => setVue({ ecran: 'annees' })} />;
+
   const choisi = vue.ecran === 'case' || vue.ecran === 'modif' ? moments.find((m) => m.id === vue.id) : undefined;
   if (vue.ecran === 'ajout') {
     const depuis = vue.goal;
@@ -226,6 +229,7 @@ function Annee() {
           onOuvrir={(id) => setVue({ ecran: 'goal', id })} onAjouter={() => setVue({ ecran: 'goalForm' })} />
       ) : vue.ecran === 'annees' ? (
         <MesAnnees annees={annees} choisie={an} onChoisir={setAn} onOuvrir={(x) => { setAn(x); versLivre(); }}
+          onRappel={() => setVue({ ecran: 'rappel' })}
           onBoucle={finie(an) && charge === an && moments.length ? () => setVue({ ecran: 'fin' }) : undefined} />
       ) : charge !== an ? (
         <div style={{ height: 772 - d, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>{panne ? <button className="gros" onClick={charger}>Réessayer</button> : <p>J&apos;ouvre ton livre…</p>}</div>
