@@ -6,11 +6,14 @@ import { base, depotBase } from '../lib/depot-base';
 import { depotEssai } from '../lib/depot-essai';
 import { Manque, useManque } from '../lib/ecran';
 import { surveiller } from '../lib/maj';
-import type { Depot, Goal, Moment, Saisie } from '../lib/types';
+import type { Depot, Goal, Moment, Saisie, SaisieGoal, Annee as Infos } from '../lib/types';
 import * as verrou from '../lib/verrou';
 import AddCase from './AddCase';
 import Book, { feuilles } from './Book';
 import { ENCRE } from './decor';
+import DetailGoal from './goals/DetailGoal';
+import FormGoal from './goals/FormGoal';
+import Mur from './goals/Mur';
 import OpenCase from './OpenCase';
 import { Connexion, Verrou } from './Porte';
 
@@ -82,7 +85,12 @@ export default function App() {
   );
 }
 
-type Vue = { ecran: 'livre' } | { ecran: 'ajout' } | { ecran: 'case'; id: string } | { ecran: 'modif'; id: string } | { ecran: 'goals' } | { ecran: 'annees' };
+// « retour » garde le goal d'où l'on vient, pour y revenir après avoir ajouté ou regardé une case.
+type Vue =
+  | { ecran: 'livre' } | { ecran: 'ajout'; goal?: string; phrase?: string }
+  | { ecran: 'case'; id: string; retour?: string } | { ecran: 'modif'; id: string; retour?: string }
+  | { ecran: 'goals' } | { ecran: 'goal'; id: string } | { ecran: 'goalForm'; id?: string }
+  | { ecran: 'annees' };
 
 function Annee() {
   const d = useManque();
@@ -94,10 +102,11 @@ function Annee() {
   const [page, setPage] = useState(9999); // l'app s'ouvre sur la dernière page
   const [neuve, setNeuve] = useState<string | null>(null);
   const [panne, setPanne] = useState(false);
+  const [infos, setInfos] = useState<Infos>({ filRouge: null, enveloppe: null });
 
   const charger = useCallback(() => {
     setPanne(false);
-    Promise.all([depot.moments(an), depot.goals(an)]).then(([m, g]) => { setMoments(m); setGoals(g); }).catch(() => setPanne(true));
+    Promise.all([depot.moments(an), depot.goals(an), depot.infos(an)]).then(([m, g, i]) => { setMoments(m); setGoals(g); setInfos(i); }).catch(() => setPanne(true));
   }, [an]);
   useEffect(charger, [charger]);
 
@@ -112,7 +121,15 @@ function Annee() {
     setMoments(liste);
     versPage(m, liste);
     if (!avant) setNeuve(m.id);
-    setVue(avant ? { ecran: 'case', id: m.id } : { ecran: 'livre' });
+    if (vue.ecran === 'ajout' && vue.goal) setVue({ ecran: 'goal', id: vue.goal });
+    else if (vue.ecran === 'modif') setVue({ ecran: 'case', id: m.id, retour: vue.retour });
+    else setVue({ ecran: 'livre' });
+  };
+
+  const enregistrerGoal = async (g: SaisieGoal, avant?: Goal) => {
+    const neuf = await depot.enregistrerGoal(g, avant);
+    setGoals(avant ? goals.map((x) => (x.id === avant.id ? neuf : x)) : [...goals, neuf]);
+    setVue(avant ? { ecran: 'goal', id: neuf.id } : { ecran: 'goals' });
   };
 
   if (!moments) {
@@ -123,26 +140,56 @@ function Annee() {
     );
   }
 
-  const choisi = 'id' in vue ? moments.find((m) => m.id === vue.id) : undefined;
-  if (vue.ecran === 'ajout') return <AddCase depot={depot} goals={goals} annee={an} onFermer={versLivre} onEnregistrer={(s) => enregistrer(s)} />;
-  if (vue.ecran === 'modif' && choisi) return <AddCase depot={depot} goals={goals} annee={an} avant={choisi} onFermer={() => setVue({ ecran: 'case', id: choisi.id })} onEnregistrer={(s) => enregistrer(s, choisi)} />;
+  const choisi = vue.ecran === 'case' || vue.ecran === 'modif' ? moments.find((m) => m.id === vue.id) : undefined;
+  if (vue.ecran === 'ajout') {
+    const depuis = vue.goal;
+    return <AddCase depot={depot} goals={goals} annee={an} goalDepart={depuis} phraseDepart={vue.phrase}
+      onFermer={depuis ? () => setVue({ ecran: 'goal', id: depuis }) : versLivre} onEnregistrer={(s) => enregistrer(s)} />;
+  }
+  if (vue.ecran === 'modif' && choisi) return <AddCase depot={depot} goals={goals} annee={an} avant={choisi} onFermer={() => setVue({ ecran: 'case', id: choisi.id, retour: vue.retour })} onEnregistrer={(s) => enregistrer(s, choisi)} />;
   if (vue.ecran === 'case' && choisi) {
-    const k = tri.findIndex((m) => m.id === choisi.id);
+    const retour = vue.retour;
+    const liste = retour ? tri.filter((m) => m.goalId === retour) : tri;
+    const k = liste.findIndex((m) => m.id === choisi.id);
+    const fermer = () => {
+      if (retour) setVue({ ecran: 'goal', id: retour });
+      else { versPage(choisi, moments); versLivre(); }
+    };
     return (
-      <OpenCase key={choisi.id} depot={depot} moment={choisi} avant={tri[k - 1]} apres={tri[k + 1]}
-        onVoir={(id) => { const m = tri.find((x) => x.id === id)!; versPage(m, moments); setVue({ ecran: 'case', id }); }}
-        onFermer={() => { versPage(choisi, moments); versLivre(); }}
-        onModifier={() => setVue({ ecran: 'modif', id: choisi.id })}
-        onSupprimer={async () => { await depot.supprimer(choisi); setMoments(moments.filter((m) => m.id !== choisi.id)); versLivre(); }} />
+      <OpenCase key={choisi.id} depot={depot} moment={choisi} avant={liste[k - 1]} apres={liste[k + 1]}
+        onVoir={(id) => { const m = tri.find((x) => x.id === id)!; versPage(m, moments); setVue({ ecran: 'case', id, retour }); }}
+        onFermer={fermer}
+        onModifier={() => setVue({ ecran: 'modif', id: choisi.id, retour })}
+        onSupprimer={async () => { await depot.supprimer(choisi); setMoments(moments.filter((m) => m.id !== choisi.id)); if (retour) setVue({ ecran: 'goal', id: retour }); else versLivre(); }} />
     );
+  }
+  if (vue.ecran === 'goalForm') {
+    const avant = goals.find((g) => g.id === vue.id);
+    return <FormGoal annee={an} avant={avant} onFermer={() => setVue(avant ? { ecran: 'goal', id: avant.id } : { ecran: 'goals' })} onEnregistrer={(g) => enregistrerGoal(g, avant)} />;
+  }
+  if (vue.ecran === 'goal') {
+    const goal = goals.find((g) => g.id === vue.id);
+    if (goal) {
+      return (
+        <DetailGoal key={goal.id} depot={depot} goal={goal} cases={moments.filter((m) => m.goalId === goal.id)}
+          onFermer={() => setVue({ ecran: 'goals' })}
+          onOuvrirCase={(id) => setVue({ ecran: 'case', id, retour: goal.id })}
+          onSuivre={(phrase) => setVue({ ecran: 'ajout', goal: goal.id, phrase })}
+          onModifier={() => setVue({ ecran: 'goalForm', id: goal.id })}
+          onRetirer={async () => { await depot.retirerGoal(goal); setGoals(goals.filter((g) => g.id !== goal.id)); setVue({ ecran: 'goals' }); }} />
+      );
+    }
   }
 
   const onglets = [['livre', String(an)], ['goals', 'Goals'], ['annees', 'Mes années']] as const;
   return (
     <>
-      {vue.ecran === 'goals' || vue.ecran === 'annees' ? (
+      {vue.ecran === 'goals' ? (
+        <Mur annee={an} goals={goals} moments={moments} filRouge={infos.filRouge}
+          onOuvrir={(id) => setVue({ ecran: 'goal', id })} onAjouter={() => setVue({ ecran: 'goalForm' })} />
+      ) : vue.ecran === 'annees' ? (
         <div style={{ height: 772 - d, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-          <h1 className="titre" style={{ margin: 0 }}>{vue.ecran === 'goals' ? 'Goals' : 'Mes années'}</h1>
+          <h1 className="titre" style={{ margin: 0 }}>Mes années</h1>
           <p style={{ fontWeight: 600, color: '#5A5273' }}>Cette page arrive bientôt.</p>
         </div>
       ) : (
@@ -152,7 +199,7 @@ function Annee() {
       )}
       <nav aria-label="Menu" style={{ height: 72, borderTop: `5px solid ${ENCRE}`, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', background: '#fff' }}>
         {onglets.map(([e, nom], k) => {
-          const actif = vue.ecran === e;
+          const actif = vue.ecran === e || (e === 'livre' && !['goals', 'annees', 'goal'].includes(vue.ecran));
           return (
             <button key={e} className="titre" aria-current={actif ? 'page' : undefined} onClick={() => setVue({ ecran: e })}
               style={{ fontFamily: "'Dela Gothic One', sans-serif", fontWeight: 400, fontSize: 16, border: 0, borderLeft: k ? `3px solid ${ENCRE}` : 0, background: actif ? '#FFE600' : '#fff' }}>{nom}</button>

@@ -54,3 +54,23 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 create policy "my years ses photos" on storage.objects for all to authenticated
   using (bucket_id = 'my-years' and (storage.foldername(name))[1] = (select auth.uid())::text and exists (select 1 from public.acces where acces.personne = (select auth.uid())))
   with check (bucket_id = 'my-years' and (storage.foldername(name))[1] = (select auth.uid())::text and exists (select 1 from public.acces where acces.personne = (select auth.uid())));
+
+-- Affiches des goals, étapes (les tomes), et ce qui va avec chaque année.
+alter table public.myyears_goals
+  add column affiche text,
+  add column etapes int check (etapes between 1 and 60),
+  add column deja int not null default 0 check (deja between 0 and 60),
+  add column retire_le timestamptz;
+
+create table public.myyears_annees (
+  proprietaire uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  annee int not null check (annee between 2000 and 2200),
+  fil_rouge text check (char_length(fil_rouge) <= 80),
+  enveloppe text,
+  primary key (proprietaire, annee)
+);
+alter table public.myyears_annees enable row level security;
+create policy "ses années" on public.myyears_annees for all to authenticated
+  using (proprietaire = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())))
+  with check (proprietaire = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())));
+revoke all on public.myyears_annees from anon;

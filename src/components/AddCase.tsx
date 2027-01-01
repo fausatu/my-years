@@ -25,19 +25,23 @@ function Icone({ type }: { type: Exclude<TypeImage, 'aucune'> }) {
   );
 }
 
-type Props = { depot: Depot; goals: Goal[]; avant?: Moment; annee: number; onFermer: () => void; onEnregistrer: (s: Saisie) => Promise<void> };
+type Props = { depot: Depot; goals: Goal[]; avant?: Moment; annee: number; goalDepart?: string; phraseDepart?: string; onFermer: () => void; onEnregistrer: (s: Saisie) => Promise<void> };
 
-export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEnregistrer }: Props) {
+export default function AddCase({ depot, goals, avant, annee: an, goalDepart, phraseDepart, onFermer, onEnregistrer }: Props) {
   // Sur un écran plus court, la photo perd un peu de hauteur et le bouton remonte.
   const d = useManque();
   const r = Math.max(0, d - 30);
   const pts = `12,92 378,92 378,${350 - r} 12,${362 - r}`;
-  const [phrase, setPhrase] = useState(avant?.phrase ?? '');
+  const [phrase, setPhrase] = useState(avant?.phrase ?? phraseDepart ?? '');
   const [type, setType] = useState<TypeImage>(avant?.imageType ?? 'aucune');
   const [nom, setNom] = useState<string | null>(avant?.imageRef ?? null);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
-  const [jour, setJour] = useState(avant?.jour ?? aujourdhui());
-  const [goalId, setGoalId] = useState<string | null>(avant?.goalId ?? null);
+  const [jour, setJour] = useState(() => {
+    if (avant) return avant.jour;
+    const auj = aujourdhui();
+    return annee(auj) === an ? auj : `${an}-12-31`;
+  });
+  const [goalId, setGoalId] = useState<string | null>(avant?.goalId ?? goalDepart ?? null);
   const [envoi, setEnvoi] = useState(false);
   const [lecture, setLecture] = useState(false); // photo en cours de préparation
   const [erreur, setErreur] = useState('');

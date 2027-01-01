@@ -10,7 +10,23 @@ export type Moment = {
   creeLe: string;
 };
 
-export type Goal = { id: string; annee: number; titre: string };
+export type Rythme = 'une_fois' | 'plusieurs_fois' | 'regulierement';
+
+export type Goal = {
+  id: string;
+  annee: number;
+  titre: string;
+  rythme: Rythme;
+  discret: boolean;
+  affiche: string | null; // 'tomes', 'parler', 'code', 'sortir', 'nous', 'mer', 'film' ou un autocollant
+  etapes: number | null; // nombre de tomes à lire, par exemple
+  deja: number; // étapes déjà faites avant l'app
+};
+
+export type SaisieGoal = Omit<Goal, 'id'>;
+
+/** Ce qui accompagne une année : le fil rouge et l'enveloppe du 31 décembre. */
+export type Annee = { filRouge: string | null; enveloppe: string | null };
 
 export type Saisie = {
   jour: string;
@@ -26,6 +42,12 @@ export interface Depot {
   goals(annee: number): Promise<Goal[]>;
   enregistrer(saisie: Saisie, avant?: Moment): Promise<Moment>;
   supprimer(moment: Moment): Promise<void>;
+  enregistrerGoal(goal: SaisieGoal, avant?: Goal): Promise<Goal>;
+  /** « Je n'en ai plus envie » : le goal quitte le mur, ses cases restent dans le livre. */
+  retirerGoal(goal: Goal): Promise<void>;
+  infos(annee: number): Promise<Annee>;
+  /** Les années qui ont déjà quelque chose. */
+  annees(): Promise<number[]>;
   /** Adresse affichable d'une photo. */
   photo(ref: string): Promise<string>;
 }

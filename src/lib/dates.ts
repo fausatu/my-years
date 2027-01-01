@@ -3,6 +3,11 @@ const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'S
 
 /** « 2027-03-13 » à l'heure du téléphone (pas en UTC, sinon la date glisse le soir). */
 export function aujourdhui(d = new Date()): string {
+  // En mode d'essai, « ?jour=2027-12-31 » dans l'adresse permet de voir un autre jour.
+  if (process.env.NEXT_PUBLIC_ESSAI === '1' && typeof location !== 'undefined') {
+    const essai = new URLSearchParams(location.search).get('jour');
+    if (essai && /^\d{4}-\d{2}-\d{2}$/.test(essai)) return essai;
+  }
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }

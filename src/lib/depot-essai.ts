@@ -1,11 +1,14 @@
 import { annee } from './dates';
-import type { Depot, Moment } from './types';
+import type { Depot, Goal, Moment } from './types';
 
 // Version d'essai : les moments restent dans ce navigateur (IndexedDB).
 function ouvrir(): Promise<IDBDatabase> {
   return new Promise((ok, non) => {
-    const r = indexedDB.open('my-years-essai', 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('moments', { keyPath: 'id' }); r.result.createObjectStore('photos'); };
+    const r = indexedDB.open('my-years-essai', 2);
+    r.onupgradeneeded = (e) => {
+      if (e.oldVersion < 1) { r.result.createObjectStore('moments', { keyPath: 'id' }); r.result.createObjectStore('photos'); }
+      r.result.createObjectStore('goals', { keyPath: 'id' });
+    };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => non(r.error);
   });
@@ -25,7 +28,23 @@ export const depotEssai: Depot = {
     const tout = await faire<Moment[]>('moments', 'readonly', (s) => s.getAll());
     return tout.filter((m) => annee(m.jour) === a);
   },
-  async goals() { return []; },
+  async goals(a) {
+    const tout = await faire<(Goal & { retire?: boolean })[]>('goals', 'readonly', (s) => s.getAll());
+    return tout.filter((g) => g.annee === a && !g.retire);
+  },
+  async enregistrerGoal(g, avant) {
+    const goal = { ...g, id: avant?.id ?? `${Date.now()}-${crypto.randomUUID()}` };
+    await faire('goals', 'readwrite', (s) => s.put(goal));
+    return goal;
+  },
+  async retirerGoal(g) {
+    await faire('goals', 'readwrite', (s) => s.put({ ...g, retire: true }));
+  },
+  async infos() { return { filRouge: 'Mon fil rouge', enveloppe: null }; },
+  async annees() {
+    const tout = await faire<Moment[]>('moments', 'readonly', (s) => s.getAll());
+    return [...new Set(tout.map((m) => annee(m.jour)))].sort();
+  },
   async enregistrer({ photo, ...saisie }, avant) {
     let imageRef = saisie.imageRef;
     if (photo) {

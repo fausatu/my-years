@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { CLE_PUBLIQUE, URL_BASE } from './config';
-import type { Depot, Moment, TypeImage } from './types';
+import { annee } from './dates';
+import type { Depot, Goal, Moment, TypeImage } from './types';
 
 let client: SupabaseClient | null = null;
 export const base = () => (client ??= createClient(URL_BASE, CLE_PUBLIQUE, { auth: { storageKey: 'my-years-session' } }));
@@ -8,6 +9,8 @@ export const base = () => (client ??= createClient(URL_BASE, CLE_PUBLIQUE, { aut
 const SEAU = 'my-years';
 type Ligne = { id: string; jour: string; phrase: string; image_type: TypeImage; image_ref: string | null; goal_id: string | null; cree_le: string };
 const lire = (l: Ligne): Moment => ({ id: l.id, jour: l.jour, phrase: l.phrase, imageType: l.image_type, imageRef: l.image_ref, goalId: l.goal_id, creeLe: l.cree_le });
+
+const CHAMPS_GOAL = 'id,annee,titre,rythme,discret,affiche,etapes,deja';
 
 export const depotBase: Depot = {
   async moments(a) {
@@ -23,9 +26,34 @@ export const depotBase: Depot = {
     return tout.map(lire);
   },
   async goals(a) {
-    const { data, error } = await base().from('myyears_goals').select('id,annee,titre').eq('annee', a).order('cree_le');
+    const { data, error } = await base().from('myyears_goals').select(CHAMPS_GOAL).eq('annee', a).is('retire_le', null).order('cree_le').order('id');
     if (error) throw error;
-    return data;
+    return data as Goal[];
+  },
+  async enregistrerGoal(g, avant) {
+    const q = avant ? base().from('myyears_goals').update(g).eq('id', avant.id) : base().from('myyears_goals').insert(g);
+    const { data, error } = await q.select(CHAMPS_GOAL).single();
+    if (error) throw error;
+    return data as Goal;
+  },
+  async retirerGoal(g) {
+    const { error } = await base().from('myyears_goals').update({ retire_le: new Date().toISOString() }).eq('id', g.id);
+    if (error) throw error;
+  },
+  async infos(a) {
+    const { data, error } = await base().from('myyears_annees').select('fil_rouge,enveloppe').eq('annee', a).maybeSingle();
+    if (error) throw error;
+    return { filRouge: data?.fil_rouge ?? null, enveloppe: data?.enveloppe ?? null };
+  },
+  async annees() {
+    // La première et la dernière case suffisent : les années entre les deux existent forcément sur l'étagère.
+    const bout = async (croissant: boolean) => {
+      const { data, error } = await base().from('myyears_moments').select('jour').order('jour', { ascending: croissant }).limit(1);
+      if (error) throw error;
+      return data[0] ? annee(data[0].jour) : null;
+    };
+    const [a, b] = await Promise.all([bout(true), bout(false)]);
+    return a && b ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [];
   },
   async enregistrer({ photo, ...saisie }, avant) {
     const { data: s } = await base().auth.getSession();
