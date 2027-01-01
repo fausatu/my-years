@@ -19,6 +19,12 @@ function renommer(art: string, suffixe: string) {
   return art.replace(/ id="([^"]+)"/g, ` id="$1${suffixe}"`).replace(/url\(#([^)]+)\)/g, `url(#$1${suffixe})`);
 }
 
+const rayons = (cx: number, cy: number) =>
+  Array.from({ length: 18 }, (_, i) => {
+    const a = (i * Math.PI) / 9;
+    return <path key={i} d={`M${cx} ${cy}L${cx + 500 * Math.cos(a)} ${cy + 500 * Math.sin(a)} ${cx + 500 * Math.cos(a + 0.17)} ${cy + 500 * Math.sin(a + 0.17)}Z`} fill="#6B3DF0" />;
+  });
+
 export function usePhoto(depot: Depot, ref: string | null) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -40,21 +46,28 @@ type Props = {
   type: TypeImage;
   nom: string | null;
   x: number; y: number; l: number; h: number;
-  /** « entier » montre toute l'image, « cadre » la recadre pour remplir la case. */
+  /** Pour les dessins : « entier » montre tout, « cadre » recadre pour remplir la case. */
   mode?: 'cadre' | 'entier';
   apercu?: string | null; // photo choisie, pas encore enregistrée
+  /** Partie de la case où la photo tient sans être touchée par les bords en biais. */
+  zone?: { x: number; y: number; l: number; h: number };
 };
 
-export function Art({ depot, type, nom, x, y, l, h, mode = 'cadre', apercu }: Props) {
+export function Art({ depot, type, nom, x, y, l, h, mode = 'cadre', apercu, zone }: Props) {
   const suffixe = useId().replace(/[^a-zA-Z0-9]/g, '');
   const url = usePhoto(depot, type === 'photo' && !apercu ? nom : null);
   const ratio = mode === 'entier' ? 'xMidYMid meet' : 'xMidYMid slice';
   if (type === 'photo') {
+    // Une photo est toujours entière et centrée, avec les rayons violets autour.
     const src = apercu ?? url;
+    const z = zone ?? { x, y, l, h };
     return (
       <g>
-        <rect x={x} y={y} width={l} height={h} fill="#F3EEFF" />
-        {src && <image href={src} x={x} y={y} width={l} height={h} preserveAspectRatio={ratio} />}
+        <svg x={x} y={y} width={l} height={h} viewBox={`0 0 ${l} ${h}`} overflow="hidden">
+          <rect width={l} height={h} fill="#5B2BE0" />
+          {rayons(l / 2, h / 2)}
+        </svg>
+        {src && <image href={src} x={z.x} y={z.y} width={z.l} height={z.h} preserveAspectRatio="xMidYMid meet" />}
       </g>
     );
   }
@@ -63,10 +76,7 @@ export function Art({ depot, type, nom, x, y, l, h, mode = 'cadre', apercu }: Pr
     return (
       <svg x={x} y={y} width={l} height={h} viewBox="-70 -68 140 136" preserveAspectRatio="xMidYMid meet" overflow="hidden">
         <rect x={-500} y={-500} width={1000} height={1000} fill="#5B2BE0" />
-        {Array.from({ length: 18 }, (_, i) => {
-          const a = (i * Math.PI) / 9;
-          return <path key={i} d={`M0 0L${500 * Math.cos(a)} ${500 * Math.sin(a)} ${500 * Math.cos(a + 0.17)} ${500 * Math.sin(a + 0.17)}Z`} fill="#6B3DF0" />;
-        })}
+        {rayons(0, 0)}
         <Autocollant nom={nom} transform="rotate(-4)" />
       </svg>
     );

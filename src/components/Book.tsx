@@ -41,6 +41,14 @@ const boite = (q: Pt) => {
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, l: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
+/** Le plus grand rectangle droit dans la case (dont les bords sont en biais), au-dessus de la phrase. */
+const zonePhoto = (q: Pt, cartouche: number) => {
+  const x = Math.max(q[0][0], q[3][0]) + 6;
+  const y = Math.max(q[0][1], q[1][1]) + 6;
+  const l = Math.min(q[1][0], q[2][0]) - 6 - x;
+  const h = Math.min(q[2][1], q[3][1]) - (cartouche ? cartouche + 16 : 6) - y;
+  return { x, y, l, h };
+};
 const points = (q: Pt) => q.map((p) => p.join(',')).join(' ');
 
 function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Moment; q: Pt; id: string; rang: number; neuve: boolean }) {
@@ -57,7 +65,7 @@ function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Mom
       <g clipPath={`url(#${id})`}>
         {sans
           ? <PhraseSeule phrase={moment.phrase} b={b} decor={rang % 3} />
-          : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} />}
+          : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} zone={zonePhoto(q, hc)} />}
       </g>
       <polygon points={points(q)} fill="transparent" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
       {cartouche && (() => {

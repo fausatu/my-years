@@ -34,6 +34,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
   const [jour, setJour] = useState(avant?.jour ?? aujourdhui());
   const [goalId, setGoalId] = useState<string | null>(avant?.goalId ?? null);
   const [envoi, setEnvoi] = useState(false);
+  const [lecture, setLecture] = useState(false); // photo en cours de préparation
   const [erreur, setErreur] = useState('');
   const fichier = useRef<HTMLInputElement>(null);
   const [planche, setPlanche] = useState(false);
@@ -55,7 +56,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
 
   const envoyer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!phrase.trim() || envoi) return;
+    if (!phrase.trim() || envoi || lecture) return;
     setEnvoi(true);
     setErreur('');
     try {
@@ -95,7 +96,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
         ) : (
           <>
             <clipPath id="ap"><polygon points="12,92 378,92 378,350 12,362" /></clipPath>
-            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={12} y={92} l={366} h={270} /></g>
+            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={12} y={92} l={366} h={270} zone={{ x: 12, y: 92, l: 366, h: 258 }} /></g>
             <polygon points="12,92 378,92 378,350 12,362" fill="none" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
           </>
         )}
@@ -116,6 +117,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
         const f = e.target.files?.[0];
         e.target.value = '';
         if (!f) return;
+        setLecture(true);
         try {
           const blob = await preparerPhoto(f);
           setPhoto({ blob, url: URL.createObjectURL(blob) });
@@ -123,6 +125,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
           setNom(null);
           setErreur('');
         } catch { setErreur("Cette photo n'a pas pu être lue."); }
+        setLecture(false);
       }} />
 
       {type === 'dessin' && Object.entries(DESSINS).map(([k, v], n) => (
@@ -164,8 +167,8 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
         </select>
       </label>
       {erreur && <p className="erreur abs" role="alert" style={{ left: 12, width: 366, top: 722, fontSize: 13, lineHeight: '16px' }}>{erreur}</p>}
-      <button className="gros abs" disabled={!phrase.trim() || envoi} style={{ left: 12, top: 760 }}>
-        {envoi ? 'Un instant…' : avant ? 'Enregistrer' : 'Ajouter à ma BD'}
+      <button className="gros abs" disabled={!phrase.trim() || envoi || lecture} style={{ left: 12, top: 760 }}>
+        {envoi || lecture ? 'Un instant…' : avant ? 'Enregistrer' : 'Ajouter à ma BD'}
       </button>
       {planche && <Autocollants choisi={nom} onChoisir={prendre} onFermer={() => setPlanche(false)} />}
     </form>
