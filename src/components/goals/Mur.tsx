@@ -10,8 +10,8 @@ type Place = { g: Goal | null; x: number; y: number; l: number; h: number; r: nu
 
 /** Les tomes prennent toute la largeur, les autres affiches vont deux par deux. « Un rêve ? » vient en dernier. */
 function placer(goals: Goal[]): { places: Place[]; bas: number } {
-  const grandes = goals.filter((g) => g.etapes);
-  const autres: (Goal | null)[] = [...goals.filter((g) => !g.etapes), null];
+  const grandes = goals.filter((g) => g.affiche === 'tomes');
+  const autres: (Goal | null)[] = [...goals.filter((g) => g.affiche !== 'tomes'), null];
   const places: Place[] = [];
   let y = 100;
   grandes.forEach((g, i) => { places.push({ g, x: 14, y, l: 360, h: 232, r: i % 2 ? 1 : -1 }); y += 252; });

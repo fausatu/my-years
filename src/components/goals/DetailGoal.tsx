@@ -48,6 +48,7 @@ export default function DetailGoal({ depot, goal, cases, onFermer, onOuvrirCase,
   const uneFois = goal.rythme === 'une_fois' && !goal.etapes;
   const termine = fini(goal, cases);
   const cle = cleAffiche(goal);
+  const tomes = goal.affiche === 'tomes' && !!goal.etapes;
   const tome = goal.etapes ? Math.min(goal.etapes, faites(goal, cases) + 1) : 0;
   const finirTome = () => onSuivre(`Tome ${tome}, fini`);
   const bas = 652 - d; // où commencent les boutons
@@ -66,7 +67,7 @@ export default function DetailGoal({ depot, goal, cases, onFermer, onOuvrirCase,
     </div>
   );
 
-  const hArt = uneFois ? 380 - d : goal.etapes ? 220 : 182;
+  const hArt = uneFois ? 380 - d : tomes ? 220 : 182;
   const titreLignes = uneFois ? lignes(goal.titre, 350, "400 22px 'Dela Gothic One'", 2).lignes : [];
 
   return (
@@ -75,7 +76,7 @@ export default function DetailGoal({ depot, goal, cases, onFermer, onOuvrirCase,
       <svg viewBox={`0 0 390 ${hArt + 20}`} width={390} height={hArt + 20} role="img" aria-label={goal.titre} style={{ position: 'absolute', left: 0, top: 88 }}>
         <clipPath id="dg"><path d={`M12 4H378V${hArt - 2}L12 ${hArt + 10}Z`} /></clipPath>
         <g clipPath="url(#dg)">
-          {goal.etapes && <rect x={12} y={hArt - 30} width={366} height={50} fill="#6B3A1E" />}
+          {tomes && <rect x={12} y={hArt - 30} width={366} height={50} fill="#6B3A1E" />}
           <ArtGoal cle={cle} goal={goal} cases={cases} x={12} y={4} l={366} h={hArt} onTome={finirTome} />
         </g>
         <path d={`M12 4H378V${hArt - 2}L12 ${hArt + 10}Z`} fill="none" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
@@ -98,8 +99,8 @@ export default function DetailGoal({ depot, goal, cases, onFermer, onOuvrirCase,
           </>
         ) : (
           <>
-            <p className="titre" style={{ margin: 0, fontSize: 21 }}>{goal.etapes ? (termine ? 'Tout est fini !' : 'Tu viens d’en finir un ?') : cases.length ? `${cases.length} ${cases.length > 1 ? 'cases' : 'case'} cette année` : 'Pas encore de case'}</p>
-            <p style={{ margin: '4px 0 14px', fontWeight: 600, fontSize: 15, color: '#5A5273' }}>{goal.etapes && !termine ? 'Touche le tome, il prend ses couleurs.' : cases.length ? 'Touche une case pour la revoir.' : 'La première case t’attend.'}</p>
+            <p className="titre" style={{ margin: 0, fontSize: 21 }}>{tomes ? (termine ? 'Tout est fini !' : 'Tu viens d’en finir un ?') : goal.etapes ? `${Math.min(goal.etapes, faites(goal, cases))} sur ${goal.etapes}` : cases.length ? `${cases.length} ${cases.length > 1 ? 'cases' : 'case'} cette année` : 'Pas encore de case'}</p>
+            <p style={{ margin: '4px 0 14px', fontWeight: 600, fontSize: 15, color: '#5A5273' }}>{tomes && !termine ? 'Touche le tome, il prend ses couleurs.' : cases.length ? 'Touche une case pour la revoir.' : 'La première case t’attend.'}</p>
             {grille}
           </>
         )}

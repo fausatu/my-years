@@ -103,7 +103,7 @@ export default function Fin({ depot, annee, moments, goals, enveloppe, onFermer,
           </svg>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, padding: '0 14px 20px' }}>
             {goals.map((g) => {
-              const c = cases(g), large = !!g.etapes, l = large ? 362 : 174;
+              const c = cases(g), large = g.affiche === 'tomes', l = large ? 362 : 174;
               return (
                 <svg key={g.id} viewBox={`0 0 ${l} 170`} width={l} height={170} role="img" aria-label={g.titre}>
                   <rect x={2} y={2} width={l - 4} height={166} fill="#fff" stroke={ENCRE} strokeWidth={4} />

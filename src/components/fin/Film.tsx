@@ -131,8 +131,8 @@ export default function Film({ depot, annee, moments, goals, motScelle, onFini }
   const T0 = BOUCLE, T1 = MOMENTS;
   const tourne = an([[0, 'transform:rotate(0deg) scale(.15)'], [T0, 'transform:rotate(0deg) scale(.15)', DOUX], [T0 + 0.6, 'transform:rotate(-200deg) scale(1)'], [T1 - 0.5, 'transform:rotate(-1200deg) scale(1.15)', VIF], [T1, 'transform:rotate(-1600deg) scale(3)']], '0 0', false);
   const nomsMois = ['DÉC', 'OCT', 'AOÛT', 'JUIN', 'AVR', 'FÉV', 'JANV'];
-  const grands = goals.filter((g) => g.etapes).slice(0, 1);
-  const petits = goals.filter((g) => !g.etapes).map((g) => ({ g, c: moments.filter((m) => m.goalId === g.id) })).sort((a, b) => b.c.length - a.c.length).slice(0, 4);
+  const grands = goals.filter((g) => g.affiche === 'tomes').slice(0, 1);
+  const petits = goals.filter((g) => g.affiche !== 'tomes').map((g) => ({ g, c: moments.filter((m) => m.goalId === g.id) })).sort((a, b) => b.c.length - a.c.length).slice(0, 4);
   const total = moments.length;
   const paliers = Array.from({ length: Math.min(13, total) }, (_, i) => Math.round(((i + 1) / Math.min(13, total)) * total));
   if (!paliers.length) paliers.push(0);
