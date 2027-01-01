@@ -1,0 +1,20 @@
+:root { --encre: #150A35; --violet: #5B2BE0; --violet2: #6B3DF0; --jaune: #FFE600; --cyan: #1CCBEF; --magenta: #FF2E88; --gris: #5A5273; --lavande: #F3EEFF; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; color: var(--encre); font-family: Lexend, sans-serif; overscroll-behavior: none; }
+.scene { position: fixed; left: 50%; top: 0; width: 390px; height: 844px; transform-origin: 50% 0; overflow: hidden; background: #fff; }
+.titre { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; }
+button, input, select { font-family: Lexend, sans-serif; color: var(--encre); }
+button { cursor: pointer; font-weight: 600; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 4px solid var(--cyan); outline-offset: 2px; }
+svg { display: block; }
+svg text { font-family: Lexend, sans-serif; font-weight: 600; }
+svg text.titre { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; }
+[role='button'] { cursor: pointer; }
+.abs { position: absolute; }
+.champ { width: 100%; height: 52px; padding: 0 14px; border: 4.5px solid var(--encre); border-radius: 0; background: #fff; font-weight: 600; font-size: 18px; }
+.gros { width: 360px; height: 58px; border: 4px solid var(--encre); background: var(--violet); color: #fff; box-shadow: 6px 6px 0 var(--encre); font-size: 18px; }
+.gros:disabled { background: #E9E4F7; color: var(--gris); border-color: #B9AEDD; box-shadow: none; }
+.gros.blanc { background: #fff; color: var(--encre); }
+.lien { background: none; border: 0; color: var(--gris); text-decoration: underline; font-size: 16px; height: 44px; padding: 0 8px; }
+.erreur { margin: 0; color: #B00040; font-weight: 600; font-size: 15px; text-align: center; }

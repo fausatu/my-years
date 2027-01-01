@@ -1,0 +1,149 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { annee, aujourdhui, jourEnClair } from '../lib/dates';
+import { preparerPhoto } from '../lib/photo';
+import type { Depot, Goal, Moment, Saisie, TypeImage } from '../lib/types';
+import { Art, AUTOCOLLANTS, DESSINS } from './Art';
+import { BoutonFermer, ENCRE, Rayons, Silhouette } from './decor';
+
+const ICONES: Record<Exclude<TypeImage, 'aucune'>, { nom: string; couleur: string }> = {
+  photo: { nom: 'Photo', couleur: '#1CCBEF' },
+  dessin: { nom: 'Moi en dessin', couleur: '#FF2E88' },
+  autocollant: { nom: 'Autocollant', couleur: '#FFE600' },
+};
+
+function Icone({ type }: { type: Exclude<TypeImage, 'aucune'> }) {
+  const p = { fill: ICONES[type].couleur, stroke: ENCRE, strokeWidth: 3.6, strokeLinejoin: 'round' as const };
+  return (
+    <svg viewBox="-22 -20 44 40" width={44} height={40} aria-hidden="true">
+      {type === 'photo' && <><path d="M-17-9H-9L-5-15H5L9-9H17V13H-17Z" {...p} /><circle cy={2} r={6.5} fill="#fff" stroke={ENCRE} strokeWidth={3.4} /></>}
+      {type === 'dessin' && <><path d="M-17 15C-17 4-9 1 0 1S17 4 17 15Z" {...p} /><path d="M-10 2C-13-20 13-20 10 2L6 4 3-1-3 4-6 1Z" fill={ENCRE} stroke={ENCRE} strokeWidth={2.5} strokeLinejoin="round" /></>}
+      {type === 'autocollant' && <polygon points="0,-18 5,-12 12.700,-12.700 12,-5 18,0 12,5 12.700,12.700 5,12 0,18 -5,12 -12.700,12.700 -12,5 -18,0 -12,-5 -12.700,-12.700 -5,-12" {...p} />}
+    </svg>
+  );
+}
+
+type Props = { depot: Depot; goals: Goal[]; avant?: Moment; annee: number; onFermer: () => void; onEnregistrer: (s: Saisie) => Promise<void> };
+
+export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEnregistrer }: Props) {
+  const [phrase, setPhrase] = useState(avant?.phrase ?? '');
+  const [type, setType] = useState<TypeImage>(avant?.imageType ?? 'aucune');
+  const [nom, setNom] = useState<string | null>(avant?.imageRef ?? null);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [jour, setJour] = useState(avant?.jour ?? aujourdhui());
+  const [goalId, setGoalId] = useState<string | null>(avant?.goalId ?? null);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const fichier = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+
+  const choisir = (t: Exclude<TypeImage, 'aucune'>) => {
+    if (t === 'photo') { fichier.current?.click(); return; }
+    // Retoucher la même tuile enlève l'image : elle reste facultative.
+    if (type === t) { setType('aucune'); setNom(null); }
+    else { setType(t); setNom(Object.keys(t === 'dessin' ? DESSINS : AUTOCOLLANTS)[0]); }
+    setPhoto(null);
+  };
+
+  const envoyer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!phrase.trim() || envoi) return;
+    setEnvoi(true);
+    setErreur('');
+    try {
+      await onEnregistrer({ jour, phrase: phrase.trim(), imageType: type, imageRef: type === 'aucune' || photo ? null : nom, goalId, photo: photo?.blob });
+    } catch {
+      setErreur("Pas enregistré. Vérifie le réseau et réessaie, ta phrase est toujours là.");
+      setEnvoi(false);
+    }
+  };
+
+  const choix = type === 'dessin' ? DESSINS : type === 'autocollant' ? AUTOCOLLANTS : null;
+  const titre = avant ? 'Modifier la case' : 'Nouvelle case';
+  const ligne = { position: 'absolute' as const, left: 12, width: 366, height: 48, borderBottom: '2px solid rgba(21,10,53,.18)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px', fontWeight: 600, fontSize: 16 };
+  const cache = { position: 'absolute' as const, inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: 16, cursor: 'pointer' };
+  const fleche = <svg width={14} height={18} viewBox="0 0 14 18" aria-hidden="true" style={{ display: 'inline-block', marginLeft: 12, verticalAlign: -3 }}><path d="M3 2L10 9 3 16" stroke="#5B2BE0" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
+  return (
+    <form onSubmit={envoyer} style={{ position: 'relative', height: 844 }}>
+      <svg viewBox="0 0 390 844" width={390} height={844} aria-hidden="true" style={{ position: 'absolute' }}>
+        <clipPath id="ah"><path d="M0 0H390V150L0 190Z" /></clipPath>
+        <rect width={390} height={844} fill="#fff" />
+        <g clipPath="url(#ah)"><Rayons h={200} /></g>
+        <path d="M0 190L390 150" stroke={ENCRE} strokeWidth={5} />
+        <g transform="rotate(-2 120 50)">
+          <rect x={21} y={30} width={266} height={48} fill={ENCRE} />
+          <rect x={15} y={24} width={266} height={48} fill="#FFE600" stroke={ENCRE} strokeWidth={4.5} />
+        </g>
+        {type === 'aucune' ? (
+          <>
+            <polygon points="12,92 378,92 378,350 12,362" fill="#F3EEFF" stroke="#5B2BE0" strokeWidth={5} strokeDasharray="14 10" strokeLinejoin="round" />
+            <Silhouette transform="translate(-196 100) scale(1.45)" />
+          </>
+        ) : (
+          <>
+            <clipPath id="ap"><polygon points="12,92 378,92 378,350 12,362" /></clipPath>
+            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={12} y={92} l={366} h={270} /></g>
+            <polygon points="12,92 378,92 378,350 12,362" fill="none" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
+          </>
+        )}
+      </svg>
+      <h1 className="titre abs" style={{ left: 30, top: 31, margin: 0, fontSize: avant ? 21 : 25, lineHeight: '34px', transform: 'rotate(-2deg)', whiteSpace: 'nowrap' }}>{titre}</h1>
+      <BoutonFermer label="Fermer sans garder" onClick={onFermer} />
+
+      <input className="champ abs" aria-label="Raconte en une phrase" placeholder="Raconte en une phrase" value={phrase} maxLength={160} enterKeyHint="done"
+        onChange={(e) => setPhrase(e.target.value)} style={{ left: 12, top: 370, width: 366, background: phrase ? '#FFE600' : '#fff' }} />
+
+      {(Object.keys(ICONES) as (keyof typeof ICONES)[]).map((t, k) => (
+        <button key={t} type="button" aria-pressed={type === t} onClick={() => choisir(t)} className="abs"
+          style={{ left: 12 + k * 127, top: 432, width: 112, height: 80, padding: 0, background: type === t ? '#FFE600' : '#fff', border: `4px solid ${ENCRE}`, boxShadow: type === t ? `5px 5px 0 ${ENCRE}` : 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>
+          <Icone type={t} />{ICONES[t].nom}
+        </button>
+      ))}
+      <input ref={fichier} type="file" accept="image/*" hidden onChange={async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (!f) return;
+        try {
+          const blob = await preparerPhoto(f);
+          setPhoto({ blob, url: URL.createObjectURL(blob) });
+          setType('photo');
+          setNom(null);
+          setErreur('');
+        } catch { setErreur("Cette photo n'a pas pu être lue."); }
+      }} />
+
+      {choix && Object.entries(choix).map(([k, v], n) => (
+        <button key={k} type="button" aria-label={v.nom} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
+          style={{ left: 12 + n * 127, top: 522, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#fff', overflow: 'hidden' }}>
+          <svg viewBox="0 0 112 82" width="100%" height="100%"><Art depot={depot} type={type} nom={k} x={0} y={0} l={112} h={82} /></svg>
+        </button>
+      ))}
+      {type === 'aucune' && (
+        <div className="abs" style={{ left: 0, width: 390, top: 536, textAlign: 'center', fontWeight: 600, fontSize: 16, lineHeight: '25px' }}>
+          Une image si tu veux.<br /><span style={{ color: '#5A5273' }}>Ta phrase suffit aussi.</span>
+        </div>
+      )}
+
+      <label style={{ ...ligne, top: 620 }}>
+        <span style={{ color: '#5A5273' }}>Date</span>
+        <span>{jour === aujourdhui() ? "Aujourd'hui" : jourEnClair(jour)}{fleche}</span>
+        <input type="date" aria-label="Date" value={jour} min={`${an}-01-01`} max={an === annee(aujourdhui()) ? aujourdhui() : `${an}-12-31`}
+          onChange={(e) => e.target.value && setJour(e.target.value)} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* navigateur sans sélecteur */ } }} style={cache} />
+      </label>
+      <label style={{ ...ligne, top: 668 }}>
+        <span style={{ color: '#5A5273' }}>Goal</span>
+        <span style={{ maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{goals.find((g) => g.id === goalId)?.titre ?? 'Aucun'}{fleche}</span>
+        <select aria-label="Goal" value={goalId ?? ''} onChange={(e) => setGoalId(e.target.value || null)} style={cache}>
+          <option value="">Aucun</option>
+          {goals.map((g) => <option key={g.id} value={g.id}>{g.titre}</option>)}
+        </select>
+      </label>
+      {erreur && <p className="erreur abs" role="alert" style={{ left: 12, width: 366, top: 722, fontSize: 13, lineHeight: '16px' }}>{erreur}</p>}
+      <button className="gros abs" disabled={!phrase.trim() || envoi} style={{ left: 12, top: 760 }}>
+        {envoi ? 'Un instant…' : avant ? 'Enregistrer' : 'Ajouter à ma BD'}
+      </button>
+    </form>
+  );
+}

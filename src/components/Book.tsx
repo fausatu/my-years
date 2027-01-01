@@ -1,0 +1,299 @@
+'use client';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { MOIS, mois } from '../lib/dates';
+import { lignes } from '../lib/texte';
+import type { Depot, Moment } from '../lib/types';
+import { Art } from './Art';
+import { Chevron, ENCRE, Etiquette, Rayons, Silhouette } from './decor';
+
+const L = 362, H = 662;
+type Pt = [number, number][];
+const TA: Pt = [[14, 14], [348, 14], [348, 338], [14, 360]];
+const TB: Pt = [[14, 376], [176, 365], [164, 608], [14, 608]];
+const TC: Pt = [[192, 364], [348, 354], [348, 608], [180, 608]];
+const SEULE: Pt = [[14, 14], [348, 14], [348, 608], [14, 608]];
+const BAS: Pt = [[14, 376], [348, 354], [348, 608], [14, 608]];
+
+export type Feuille = { mois: number; cases: Moment[]; suite: boolean; no: number; total: number };
+
+/** Trois moments par page. Les mois sans rien sont sautés, sauf le mois en cours qui porte « À suivre ». */
+export function feuilles(moments: Moment[], moisEnCours: number): Feuille[] {
+  const tri = [...moments].sort((a, b) => a.jour.localeCompare(b.jour) || a.creeLe.localeCompare(b.creeLe));
+  const dernier = Math.max(moisEnCours, ...tri.map((m) => mois(m.jour)));
+  const out: Feuille[] = [];
+  for (let m = 0; m <= dernier; m++) {
+    const duMois = tri.filter((x) => mois(x.jour) === m);
+    const paquets: Moment[][] = [];
+    for (let i = 0; i < duMois.length; i += 3) paquets.push(duMois.slice(i, i + 3));
+    if (m === dernier && (!paquets.length || paquets[paquets.length - 1].length === 3)) paquets.push([]);
+    paquets.forEach((cases, i) => out.push({ mois: m, cases, suite: m === dernier && i === paquets.length - 1, no: i + 1, total: paquets.length }));
+  }
+  return out;
+}
+
+const boite = (q: Pt) => {
+  const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, l: Math.max(...xs) - x, h: Math.max(...ys) - y };
+};
+const points = (q: Pt) => q.map((p) => p.join(',')).join(' ');
+const FONDS = ['#5B2BE0', '#1CCBEF', '#FF2E88'];
+
+function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Moment; q: Pt; id: string; rang: number; neuve: boolean }) {
+  const b = boite(q);
+  const sans = moment.imageType === 'aucune';
+  const basGauche = q[3], basDroit = q[2];
+  const largeurBas = basDroit[0] - basGauche[0];
+  const cartouche = sans ? null : lignes(moment.phrase, Math.min(largeurBas, b.l) - 40, "600 15px Lexend", 2);
+  const grand = sans ? lignes(moment.phrase, b.l - 44, `400 ${b.l > 200 ? 26 : 17}px 'Dela Gothic One'`, b.h > 280 ? 6 : 5) : null;
+  const pas = b.l > 200 ? 34 : 23;
+  const hc = cartouche ? 12 + cartouche.lignes.length * 18 : 0;
+  return (
+    <g role="button" tabIndex={0} aria-label={`Revoir le moment, ${moment.phrase}`} data-moment={moment.id}>
+      {neuve && <polygon points={points(q)} fill="#FFE600" stroke="#FFE600" strokeWidth={17} strokeLinejoin="round" />}
+      <clipPath id={id}><polygon points={points(q)} /></clipPath>
+      <g clipPath={`url(#${id})`}>
+        {grand ? (
+          <>
+            <rect x={b.x} y={b.y} width={b.l} height={b.h} fill={FONDS[rang % 3]} />
+            <g fill="#fff" stroke={ENCRE} strokeWidth={4.5} strokeLinejoin="round">
+              <rect x={b.x + 12} y={b.y + (b.h - grand.lignes.length * pas) / 2 - 16} width={b.l - 24} height={grand.lignes.length * pas + 28} />
+            </g>
+            {grand.lignes.map((t, i) => (
+              <text key={i} className="titre" x={b.x + b.l / 2} y={b.y + (b.h - grand.lignes.length * pas) / 2 + pas * (i + 0.72)} textAnchor="middle" fontSize={b.l > 200 ? 26 : 17} fill={ENCRE}>{t}</text>
+            ))}
+          </>
+        ) : (
+          <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} />
+        )}
+      </g>
+      <polygon points={points(q)} fill="transparent" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
+      {cartouche && (() => {
+        const w = cartouche.largeur + 24;
+        const x = basGauche[0] + 10;
+        const y = Math.min(basGauche[1], basDroit[1]) - hc - 10;
+        return (
+          <g>
+            <rect x={x} y={y} width={w} height={hc} fill="#FFE600" stroke={ENCRE} strokeWidth={4} />
+            {cartouche.lignes.map((t, i) => <text key={i} x={x + w / 2} y={y + 20.5 + i * 18} textAnchor="middle" fontSize={15} fill={ENCRE}>{t}</text>)}
+          </g>
+        );
+      })()}
+    </g>
+  );
+}
+
+function ASuivre({ y0, x0 = 14, l = 334 }: { y0: number; x0?: number; l?: number }) {
+  const h = 608 - y0;
+  const etroit = l < 200;
+  return (
+    <g role="button" tabIndex={0} aria-label="Raconter un moment" data-suivre="1">
+      <rect x={x0} y={y0} width={l} height={h} fill="#F3EEFF" stroke="#5B2BE0" strokeWidth={5} strokeDasharray="14 10" />
+      {!etroit && <Silhouette transform={`translate(-40 ${608 - 154})`} />}
+      <rect x={x0 + 26} y={y0 + 32} width={46} height={46} fill={ENCRE} />
+      <rect x={x0 + 21} y={y0 + 27} width={46} height={46} fill="#5B2BE0" stroke={ENCRE} strokeWidth={4.5} />
+      <path d={`M${x0 + 44} ${y0 + 38}V${y0 + 62}M${x0 + 32} ${y0 + 50}H${x0 + 56}`} stroke="#fff" strokeWidth={6} strokeLinecap="round" />
+      <text className="titre" x={x0 + 20} y={y0 + 112} fontSize={etroit ? 23 : 26} fill={ENCRE}>À suivre</text>
+      {(etroit ? ['Raconte', 'un moment'] : ['Raconte un moment']).map((t, i) => <text key={t} x={x0 + 20} y={y0 + 138 + i * 20} fontSize={16} fill={ENCRE}>{t}</text>)}
+    </g>
+  );
+}
+
+function Page({ depot, f, j, neuve }: { depot: Depot; f: Feuille; j: number; neuve: string | null }) {
+  const nom = `${MOIS[f.mois]}, page ${f.no}${f.total > 1 && !f.cases.length ? '' : f.total > 1 ? ` sur ${f.total}` : ''}`;
+  const n = f.cases.length;
+  const formes = n === 3 || (f.suite && n) ? [TA, TB, TC] : n === 2 ? [TA, BAS] : [SEULE];
+  const coin = !f.suite;
+  return (
+    <svg viewBox={`0 0 ${L} ${H}`} width={L} height={H} role="group" aria-label={nom}>
+      <defs>
+        <linearGradient id={`pli${j}`} x1="0" x2="1"><stop offset="0" stopColor={ENCRE} stopOpacity=".28" /><stop offset="1" stopColor={ENCRE} stopOpacity="0" /></linearGradient>
+      </defs>
+      {coin
+        ? <path d={`M2.500 2.500H${L - 2.5}V${H - 46}L${L - 46} ${H - 2.5}H2.500Z`} fill="#fff" stroke={ENCRE} strokeWidth={5} strokeLinejoin="round" />
+        : <rect x={2.5} y={2.5} width={L - 5} height={H - 5} fill="#fff" stroke={ENCRE} strokeWidth={5} />}
+      {f.cases.map((m, i) => <Case key={m.id} depot={depot} moment={m} q={formes[i]} id={`q${j}-${i}`} rang={f.no * 3 + i + f.mois} neuve={m.id === neuve} />)}
+      {f.suite && n === 0 && (
+        <>
+          <text className="titre" x={20} y={76} fontSize={MOIS[f.mois].length > 7 ? 40 : 48} fill={ENCRE}>{MOIS[f.mois]}</text>
+          <text x={22} y={106} fontSize={17} fill="#5A5273">{f.total > 1 ? 'La suite' : 'Un nouveau chapitre'}</text>
+          <ASuivre y0={128} />
+        </>
+      )}
+      {f.suite && n === 1 && <ASuivre y0={378} />}
+      {f.suite && n === 2 && <ASuivre y0={360} x0={184} l={164} />}
+      <text x={181} y={646} textAnchor="middle" fontSize={15} fill="#5A5273">{nom}</text>
+      {coin && <path d={`M${L} ${H - 44}L${L - 44} ${H}V${H - 44}Z`} fill="#E4DBFF" stroke={ENCRE} strokeWidth={4} strokeLinejoin="round" />}
+      <rect x={5} y={5} width={26} height={H - 10} fill={`url(#pli${j})`} pointerEvents="none" />
+    </svg>
+  );
+}
+
+type Props = {
+  depot: Depot;
+  annee: number;
+  pages: Feuille[];
+  page: number;
+  onPage: (p: number) => void;
+  onAjouter: () => void;
+  onOuvrir: (id: string) => void;
+  neuve: string | null;
+};
+
+export default function Book({ depot, annee, pages, page, onPage, onAjouter, onOuvrir, neuve }: Props) {
+  const N = pages.length;
+  const el = useRef<(HTMLDivElement | null)[]>([]);
+  const an = useRef<number[]>([]);
+  const deg = useRef<number[]>([]);
+  const doigt = useRef<{ x: number; mv: number; l: number; cible: Element } | null>(null);
+  const [i, setI] = useState(() => Math.min(page, N - 1));
+  const courant = useRef(i);
+
+  // Seules les pages proches sont peintes, pour rester fluide quand le livre grossit.
+  const ranger = useCallback(() => {
+    el.current.forEach((e, j) => {
+      if (!e) return;
+      e.style.visibility = (deg.current[j] ?? 0) <= -100 || Math.abs(j - courant.current) > 1 ? 'hidden' : 'visible';
+    });
+  }, []);
+
+  const poser = useCallback((j: number, a: number) => {
+    const e = el.current[j];
+    if (!e) return;
+    deg.current[j] = a;
+    const s = Math.sin((Math.min(180, -a) * Math.PI) / 180);
+    e.style.transform = `rotateY(${a.toFixed(2)}deg)`;
+    e.style.visibility = a <= -100 ? 'hidden' : 'visible';
+    (e.lastElementChild as HTMLElement).style.opacity = (s * 0.5).toFixed(3);
+    const n = el.current[j + 1];
+    if (n && !deg.current[j + 1]) (n.lastElementChild as HTMLElement).style.opacity = a === 0 ? '0' : (Math.max(0, 1 + a / 110) * 0.45).toFixed(3);
+  }, []);
+
+  const vers = useCallback((j: number, b: number, ms: number, attente: number, douce: boolean) => {
+    cancelAnimationFrame(an.current[j]);
+    const a = deg.current[j] ?? 0;
+    if (a === b) return;
+    let t0 = 0;
+    const f = (t: number) => {
+      if (!t0) t0 = t + attente;
+      const x = Math.max(0, Math.min(1, (t - t0) / ms));
+      const k = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      const q = douce ? 1 - Math.pow(1 - x, 3) : 0.35 * (1 - Math.pow(1 - x, 2)) + 0.65 * k;
+      if (x > 0) poser(j, a + (b - a) * q);
+      if (x < 1) an.current[j] = requestAnimationFrame(f);
+      else { poser(j, b); ranger(); }
+    };
+    an.current[j] = requestAnimationFrame(f);
+  }, [poser, ranger]);
+
+  const aller = useCallback((cible: number, douce = false) => {
+    const n = Math.max(0, Math.min(N - 1, cible));
+    const avant = courant.current;
+    courant.current = n;
+    setI(n);
+    onPage(n);
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const file: number[] = [];
+    for (let j = 0; j < N; j++) if ((deg.current[j] ?? 0) !== (j < n ? -180 : 0)) file.push(j);
+    if (n < avant) file.reverse();
+    const ecart = calme ? 0 : Math.min(130, 500 / Math.max(1, file.length));
+    file.forEach((j, k) => vers(j, j < n ? -180 : 0, calme ? 1 : douce ? 520 : 900, k * ecart, douce));
+  }, [N, onPage, vers]);
+
+  // À l'ouverture (et quand le nombre de pages change), on se pose directement sur la bonne page.
+  useLayoutEffect(() => {
+    const n = Math.max(0, Math.min(N - 1, page));
+    courant.current = n;
+    setI(n);
+    an.current.forEach(cancelAnimationFrame);
+    for (let j = 0; j < N; j++) poser(j, j < n ? -180 : 0);
+    ranger();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [N]);
+  useEffect(() => () => an.current.forEach(cancelAnimationFrame), []);
+
+  const debuts = useMemo(() => pages.reduce<number[]>((d, f, j) => (j === 0 || pages[j - 1].mois !== f.mois ? [...d, j] : d), []), [pages]);
+  const m = pages[Math.min(i, N - 1)].mois;
+  const rangMois = debuts.findIndex((d) => pages[d].mois === m);
+
+  const toucher = (cible: Element) => {
+    const c = cible.closest('[data-moment]');
+    if (c) { onOuvrir(c.getAttribute('data-moment')!); return true; }
+    if (cible.closest('[data-suivre]')) { onAjouter(); return true; }
+    return false;
+  };
+
+  const fin = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = doigt.current;
+    doigt.current = null;
+    if (!d) return;
+    if (d.mv) aller(courant.current + (d.mv < -0.14 ? 1 : d.mv > 0.14 ? -1 : 0), true);
+    else if (e.type === 'pointerup' && !toucher(d.cible)) {
+      const r = e.currentTarget.getBoundingClientRect();
+      aller(courant.current + (e.clientX - r.left > r.width / 2 ? 1 : -1));
+    }
+  };
+
+  const fleche = (sens: -1 | 1) => {
+    const cible = debuts[rangMois + sens];
+    return (
+      <button aria-label={sens < 0 ? 'Mois précédent' : 'Mois suivant'} disabled={cible === undefined} onClick={() => aller(cible)}
+        style={{ width: 46, height: 46, padding: 0, background: 'none', border: 0 }}>
+        <Chevron sens={sens} couleur={cible === undefined ? '#C9BCF2' : undefined} />
+      </button>
+    );
+  };
+
+  return (
+    <div style={{ position: 'relative', height: 772 }}>
+      <svg viewBox="0 0 390 772" width={390} height={772} aria-hidden="true" style={{ position: 'absolute' }}>
+        <clipPath id="entete"><path d="M0 0H390V150L0 190Z" /></clipPath>
+        <rect width={390} height={772} fill="#fff" />
+        <g clipPath="url(#entete)"><Rayons h={195} cy={60} /></g>
+        <path d="M0 190L390 150" stroke={ENCRE} strokeWidth={5} />
+        <Etiquette l={144} />
+        {[9, 6, 3].map((d) => <rect key={d} x={10 + d} y={92 + d} width={L} height={H - 2} fill="#fff" stroke={ENCRE} strokeWidth={3.5} />)}
+      </svg>
+      <h1 className="titre abs" style={{ left: 34, top: 27, margin: 0, fontSize: 30, lineHeight: '38px', transform: 'rotate(-2.5deg)' }}>{annee}</h1>
+      <div className="abs" style={{ left: 192, top: 24, width: 186, height: 50, background: '#fff', border: `4.5px solid ${ENCRE}`, boxShadow: `5px 5px 0 ${ENCRE}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        {fleche(-1)}
+        <div className="titre" aria-live="polite" style={{ fontSize: MOIS[m].length > 7 ? 13 : 19 }}>{MOIS[m]}</div>
+        {fleche(1)}
+      </div>
+      <div
+        className="abs"
+        style={{ left: 10, top: 92, width: L, height: H, perspective: 2000, perspectiveOrigin: '50% 45%', cursor: 'grab', touchAction: 'pan-y', userSelect: 'none' }}
+        onPointerDown={(e) => {
+          doigt.current = { x: e.clientX, mv: 0, l: e.currentTarget.getBoundingClientRect().width, cible: e.target as Element };
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur déjà parti */ }
+        }}
+        onPointerMove={(e) => {
+          const d = doigt.current;
+          if (!d) return;
+          const x = (e.clientX - d.x) / d.l;
+          if (Math.abs(x) < 0.02 && !d.mv) return;
+          d.mv = x;
+          const j = x < 0 ? courant.current : courant.current - 1;
+          if (j < 0 || j >= N - 1) return;
+          cancelAnimationFrame(an.current[j]);
+          poser(j, x < 0 ? Math.max(-178, x * 190) : Math.min(0, -180 + x * 190));
+        }}
+        onPointerUp={fin}
+        onPointerCancel={fin}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') aller(courant.current + 1);
+          else if (e.key === 'ArrowLeft') aller(courant.current - 1);
+          else if ((e.key === 'Enter' || e.key === ' ') && toucher(e.target as Element)) e.preventDefault();
+        }}
+      >
+        {pages.map((f, j) => (
+          <div key={j} ref={(e) => { el.current[j] = e; }} inert={j !== i}
+            style={{ position: 'absolute', inset: 0, zIndex: N - j, transformOrigin: '0 50%', backfaceVisibility: 'hidden', willChange: Math.abs(j - i) <= 1 ? 'transform' : undefined }}>
+            <Page depot={depot} f={f} j={j} neuve={neuve} />
+            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(21,10,53,.1), rgba(21,10,53,.55))', opacity: 0, pointerEvents: 'none' }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

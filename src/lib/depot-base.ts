@@ -1,0 +1,61 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { CLE_PUBLIQUE, URL_BASE } from './config';
+import type { Depot, Moment, TypeImage } from './types';
+
+let client: SupabaseClient | null = null;
+export const base = () => (client ??= createClient(URL_BASE, CLE_PUBLIQUE, { auth: { storageKey: 'my-years-session' } }));
+
+const SEAU = 'my-years';
+type Ligne = { id: string; jour: string; phrase: string; image_type: TypeImage; image_ref: string | null; goal_id: string | null; cree_le: string };
+const lire = (l: Ligne): Moment => ({ id: l.id, jour: l.jour, phrase: l.phrase, imageType: l.image_type, imageRef: l.image_ref, goalId: l.goal_id, creeLe: l.cree_le });
+
+export const depotBase: Depot = {
+  async moments(a) {
+    // L'API rend au plus 1000 lignes à la fois, on lit donc par paquets.
+    const tout: Ligne[] = [];
+    for (let debut = 0; ; debut += 1000) {
+      const { data, error } = await base().from('myyears_moments').select('*')
+        .gte('jour', `${a}-01-01`).lte('jour', `${a}-12-31`).order('jour').order('cree_le').order('id').range(debut, debut + 999);
+      if (error) throw error;
+      tout.push(...(data as Ligne[]));
+      if (data.length < 1000) break;
+    }
+    return tout.map(lire);
+  },
+  async goals(a) {
+    const { data, error } = await base().from('myyears_goals').select('id,annee,titre').eq('annee', a).order('cree_le');
+    if (error) throw error;
+    return data;
+  },
+  async enregistrer({ photo, ...saisie }, avant) {
+    const { data: s } = await base().auth.getSession();
+    if (!s.session) throw new Error('Reconnecte-toi');
+    let imageRef = saisie.imageRef;
+    if (photo) {
+      imageRef = `${s.session.user.id}/${crypto.randomUUID()}.jpg`;
+      const { error } = await base().storage.from(SEAU).upload(imageRef, photo, { contentType: 'image/jpeg' });
+      if (error) throw error;
+    }
+    const ligne = { jour: saisie.jour, phrase: saisie.phrase, image_type: saisie.imageType, image_ref: imageRef, goal_id: saisie.goalId };
+    const q = avant
+      ? base().from('myyears_moments').update(ligne).eq('id', avant.id)
+      : base().from('myyears_moments').insert(ligne);
+    const { data, error } = await q.select().single();
+    if (error) {
+      if (photo && imageRef) await base().storage.from(SEAU).remove([imageRef]);
+      throw error;
+    }
+    if (avant?.imageType === 'photo' && avant.imageRef && avant.imageRef !== imageRef) await base().storage.from(SEAU).remove([avant.imageRef]);
+    return lire(data as Ligne);
+  },
+  async supprimer(m) {
+    const { error } = await base().from('myyears_moments').delete().eq('id', m.id);
+    if (error) throw error;
+    if (m.imageType === 'photo' && m.imageRef) await base().storage.from(SEAU).remove([m.imageRef]);
+  },
+  async photo(ref) {
+    const { data, error } = await base().storage.from(SEAU).createSignedUrl(ref, 3600);
+    if (error) throw error;
+    return data.signedUrl;
+  },
+};
