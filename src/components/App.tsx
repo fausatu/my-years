@@ -15,6 +15,7 @@ import DetailGoal from './goals/DetailGoal';
 import FormGoal from './goals/FormGoal';
 import Mur from './goals/Mur';
 import MesAnnees from './MesAnnees';
+import Fin from './fin/Fin';
 import OpenCase from './OpenCase';
 import { Connexion, Verrou } from './Porte';
 
@@ -91,7 +92,7 @@ type Vue =
   | { ecran: 'livre' } | { ecran: 'ajout'; goal?: string; phrase?: string }
   | { ecran: 'case'; id: string; retour?: string } | { ecran: 'modif'; id: string; retour?: string }
   | { ecran: 'goals' } | { ecran: 'goal'; id: string } | { ecran: 'goalForm'; id?: string }
-  | { ecran: 'annees' };
+  | { ecran: 'annees' } | { ecran: 'fin' };
 
 function Annee() {
   const d = useManque();
@@ -107,13 +108,36 @@ function Annee() {
   const [panne, setPanne] = useState(false);
   const [infos, setInfos] = useState<Infos>({ filRouge: null, enveloppe: null });
 
+  // Le 31 décembre (et tant que ce n'est pas vu, début janvier), le tome fini se présente tout seul.
+  const auj = aujourdhui();
+  const finie = (x: number) => auj >= `${x}-12-31`;
+  useEffect(() => {
+    const y = annee(auj);
+    const cible = auj.slice(5) === '12-31' ? y : auj.slice(5, 7) === '01' ? y - 1 : 0;
+    if (cible < 2027 || localStorage.getItem(`my-years-fin-${cible}`)) return;
+    depot.moments(cible).then((m) => { if (m.length) { setAn(cible); setVue({ ecran: 'fin' }); } }).catch(() => {});
+  }, [auj]);
+  const fermerFin = () => { localStorage.setItem(`my-years-fin-${an}`, 'vu'); setVue({ ecran: 'annees' }); };
+  const emmener = async (choisis: { goal: Goal; deja: number }[]) => {
+    const deja = new Set((await depot.goals(an + 1)).map((g) => g.titre));
+    for (const { goal, deja: faits } of choisis) {
+      if (deja.has(goal.titre)) continue;
+      const { titre, rythme, discret, affiche, etapes } = goal;
+      await depot.enregistrerGoal({ annee: an + 1, titre, rythme, discret, affiche, etapes, deja: faits });
+    }
+    localStorage.setItem(`my-years-fin-${an}`, 'vu');
+    setAnnees((a) => [...new Set([...a, an + 1])].sort());
+    setAn(an + 1);
+    setVue({ ecran: 'goals' });
+  };
+
   const charger = useCallback(() => {
     setPanne(false);
     Promise.all([depot.moments(an), depot.goals(an), depot.infos(an)]).then(([m, g, i]) => { setMoments(m); setGoals(g); setInfos(i); setCharge(an); setPage(9999); }).catch(() => setPanne(true));
   }, [an]);
   useEffect(charger, [charger]);
   useEffect(() => {
-    depot.annees().then((a) => setAnnees([...new Set([...a, annee(jour)])].sort())).catch(() => {});
+    depot.annees().then((a) => setAnnees([...new Set([...a, annee(jour), ...(jour.slice(5) === '12-31' ? [annee(jour) + 1] : [])])].sort())).catch(() => {});
   }, [jour, vue.ecran]);
 
   // Un livre fini s'arrête à décembre, celui de l'année en cours au mois d'aujourd'hui.
@@ -146,6 +170,11 @@ function Annee() {
         {panne ? <><p>Impossible de lire ton année. Vérifie le réseau.</p><button className="gros" onClick={charger}>Réessayer</button></> : <p>J&apos;ouvre ton livre…</p>}
       </div>
     );
+  }
+
+  if (vue.ecran === 'fin') {
+    if (charge !== an) return <div style={{ height: 844 - d, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}><p>J&apos;ouvre ton livre…</p></div>;
+    return <Fin depot={depot} annee={an} moments={moments} goals={goals} enveloppe={infos.enveloppe} onFermer={fermerFin} onEmmener={emmener} />;
   }
 
   const choisi = vue.ecran === 'case' || vue.ecran === 'modif' ? moments.find((m) => m.id === vue.id) : undefined;
@@ -196,7 +225,8 @@ function Annee() {
         <Mur annee={an} goals={goals} moments={moments} filRouge={infos.filRouge}
           onOuvrir={(id) => setVue({ ecran: 'goal', id })} onAjouter={() => setVue({ ecran: 'goalForm' })} />
       ) : vue.ecran === 'annees' ? (
-        <MesAnnees annees={annees} choisie={an} onChoisir={setAn} onOuvrir={(x) => { setAn(x); versLivre(); }} />
+        <MesAnnees annees={annees} choisie={an} onChoisir={setAn} onOuvrir={(x) => { setAn(x); versLivre(); }}
+          onBoucle={finie(an) && charge === an && moments.length ? () => setVue({ ecran: 'fin' }) : undefined} />
       ) : charge !== an ? (
         <div style={{ height: 772 - d, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>{panne ? <button className="gros" onClick={charger}>Réessayer</button> : <p>J&apos;ouvre ton livre…</p>}</div>
       ) : (

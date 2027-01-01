@@ -39,7 +39,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const [jour, setJour] = useState(() => {
     if (avant) return avant.jour;
     const auj = aujourdhui();
-    return annee(auj) === an ? auj : `${an}-12-31`;
+    return annee(auj) === an ? auj : annee(auj) > an ? `${an}-12-31` : `${an}-01-01`;
   });
   const [goalId, setGoalId] = useState<string | null>(avant?.goalId ?? goalDepart ?? null);
   const [envoi, setEnvoi] = useState(false);

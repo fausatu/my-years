@@ -40,7 +40,7 @@ export const depotEssai: Depot = {
   async retirerGoal(g) {
     await faire('goals', 'readwrite', (s) => s.put({ ...g, retire: true }));
   },
-  async infos() { return { filRouge: 'Mon fil rouge', enveloppe: null }; },
+  async infos() { return { filRouge: 'Mon fil rouge', enveloppe: btoa('Un mot d\'essai.') }; },
   async annees() {
     const tout = await faire<Moment[]>('moments', 'readonly', (s) => s.getAll());
     return [...new Set(tout.map((m) => annee(m.jour)))].sort();

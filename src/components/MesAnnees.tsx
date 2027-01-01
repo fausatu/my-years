@@ -9,7 +9,7 @@ const tour = (a: number) => (((a - PREMIER) % 4) + 4) % 4;
 const tome = (a: number) => a - PREMIER + 1;
 
 /** La couverture d'une année : les quatre dessins reviennent à tour de rôle, avec le bon millésime. */
-function couverture(a: number) {
+export function couverture(a: number) {
   const k = tour(a);
   return couvertures[k]
     .replaceAll(`${PREMIER + k}`, String(a))
@@ -23,13 +23,13 @@ function tranche(a: number) {
     .replace(/ id="([^"]+)"/g, ` id="t$1-${a}"`).replace(/url\(#([^)]+)\)/g, `url(#t$1-${a})`);
 }
 
-type Props = { annees: number[]; choisie: number; onChoisir: (a: number) => void; onOuvrir: (a: number) => void };
+type Props = { annees: number[]; choisie: number; onChoisir: (a: number) => void; onOuvrir: (a: number) => void; onBoucle?: () => void };
 
 /**
  * Le livre choisi est en grand, les autres sont rangés. Quand on glisse, c'est le même livre
  * qui grandit depuis l'étagère pendant que l'autre rétrécit jusqu'à sa place, en suivant le doigt.
  */
-export default function MesAnnees({ annees, choisie, onChoisir, onOuvrir }: Props) {
+export default function MesAnnees({ annees, choisie, onChoisir, onOuvrir, onBoucle }: Props) {
   const d = useManque();
   // L'étagère a quatre places : au-delà, on montre les quatre autour du livre choisi.
   const debut = Math.max(0, Math.min(annees.indexOf(choisie) - 1, annees.length - 4));
@@ -146,6 +146,9 @@ export default function MesAnnees({ annees, choisie, onChoisir, onOuvrir }: Prop
           }}
           onPointerUp={fin} onPointerCancel={fin}
           style={{ position: 'absolute', left: 0, top: 80, width: 390, height: 520 - d, zIndex: 60, cursor: 'grab', touchAction: 'pan-y', userSelect: 'none' }} />
+        {onBoucle && vues[courant] === choisie && (
+          <button className="gros abs" style={{ left: 12, top: 540 - d, zIndex: 70, fontSize: 16 }} onClick={onBoucle}>Entrer dans la boucle temporelle</button>
+        )}
         {vues.map((a, j) => j !== courant && (
           <button key={a} aria-label={`Voir le tome ${tome(a)}, ${a}`} onClick={() => aller(j)}
             style={{ position: 'absolute', left: 17 + 48 * j, top: 606 - d, width: 48, height: 149, zIndex: 60, padding: 0, background: 'none', border: 0, outlineColor: ENCRE }} />
