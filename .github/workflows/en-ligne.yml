@@ -1,0 +1,32 @@
+# Met l'app en ligne sur GitHub Pages à chaque envoi sur « main ».
+name: Mise en ligne
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run types
+      - run: npm run build
+        env: { BASE_PATH: "/${{ github.event.repository.name }}" }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: out }
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publication
