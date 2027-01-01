@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MOIS, mois } from '../lib/dates';
+import { useManque } from '../lib/ecran';
 import { lignes } from '../lib/texte';
 import type { Depot, Moment } from '../lib/types';
 import { Art } from './Art';
@@ -142,6 +143,8 @@ type Props = {
 
 export default function Book({ depot, annee, pages, page, onPage, onAjouter, onOuvrir, neuve }: Props) {
   const N = pages.length;
+  const d = useManque();
+  const k = (H - d) / H; // le livre rétrécit un peu sur un écran plus court
   const el = useRef<(HTMLDivElement | null)[]>([]);
   const an = useRef<number[]>([]);
   const deg = useRef<number[]>([]);
@@ -245,14 +248,16 @@ export default function Book({ depot, annee, pages, page, onPage, onAjouter, onO
   };
 
   return (
-    <div style={{ position: 'relative', height: 772 }}>
+    <div style={{ position: 'relative', height: 772 - d, overflow: 'hidden' }}>
       <svg viewBox="0 0 390 772" width={390} height={772} aria-hidden="true" style={{ position: 'absolute' }}>
         <clipPath id="entete"><path d="M0 0H390V150L0 190Z" /></clipPath>
         <rect width={390} height={772} fill="#fff" />
         <g clipPath="url(#entete)"><Rayons h={195} cy={60} /></g>
         <path d="M0 190L390 150" stroke={ENCRE} strokeWidth={5} />
         <Etiquette l={144} />
-        {[9, 6, 3].map((d) => <rect key={d} x={10 + d} y={92 + d} width={L} height={H - 2} fill="#fff" stroke={ENCRE} strokeWidth={3.5} />)}
+        <g transform={`translate(191 92) scale(${k}) translate(-191 -92)`}>
+          {[9, 6, 3].map((e) => <rect key={e} x={10 + e} y={92 + e} width={L} height={H - 2} fill="#fff" stroke={ENCRE} strokeWidth={3.5} />)}
+        </g>
       </svg>
       <h1 className="titre abs" style={{ left: 34, top: 27, margin: 0, fontSize: 30, lineHeight: '38px', transform: 'rotate(-2.5deg)' }}>{annee}</h1>
       <div className="abs" style={{ left: 192, top: 24, width: 186, height: 50, background: '#fff', border: `4.5px solid ${ENCRE}`, boxShadow: `5px 5px 0 ${ENCRE}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -262,7 +267,7 @@ export default function Book({ depot, annee, pages, page, onPage, onAjouter, onO
       </div>
       <div
         className="abs"
-        style={{ left: 10, top: 92, width: L, height: H, perspective: 2000, perspectiveOrigin: '50% 45%', cursor: 'grab', touchAction: 'pan-y', userSelect: 'none' }}
+        style={{ left: 10, top: 92, width: L, height: H, transform: `scale(${k})`, transformOrigin: '50% 0', perspective: 2000, perspectiveOrigin: '50% 45%', cursor: 'grab', touchAction: 'pan-y', userSelect: 'none' }}
         onPointerDown={(e) => {
           doigt.current = { x: e.clientX, mv: 0, l: e.currentTarget.getBoundingClientRect().width, cible: e.target as Element };
           try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur déjà parti */ }

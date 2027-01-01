@@ -4,6 +4,8 @@ import { ESSAI } from '../lib/config';
 import { annee, aujourdhui, mois } from '../lib/dates';
 import { base, depotBase } from '../lib/depot-base';
 import { depotEssai } from '../lib/depot-essai';
+import { Manque, useManque } from '../lib/ecran';
+import { surveiller } from '../lib/maj';
 import type { Depot, Goal, Moment, Saisie } from '../lib/types';
 import * as verrou from '../lib/verrou';
 import AddCase from './AddCase';
@@ -16,14 +18,15 @@ const depot: Depot = ESSAI ? depotEssai : depotBase;
 /** Au-delà d'une minute en arrière-plan, l'app redemande le code. */
 const REVERROU = 60_000;
 
-/** La maquette fait 390 × 844 : on l'agrandit ou la réduit pour remplir l'écran. */
-function useEchelle() {
-  const [e, setE] = useState(1);
+/** La maquette fait 390 × 844. On remplit toute la largeur, et l'écran peut descendre à 760 de haut sans marges. */
+function useEcran() {
+  const [e, setE] = useState({ echelle: 1, hauteur: 844 });
   useEffect(() => {
     const f = () => {
       // Le clavier du téléphone ne doit pas rétrécir l'app pendant qu'on écrit.
       if (document.activeElement?.tagName === 'INPUT') return;
-      setE(Math.min(innerWidth / 390, innerHeight / 844));
+      const echelle = Math.min(innerWidth / 390, innerHeight / 760);
+      setE({ echelle, hauteur: Math.min(844, Math.round(innerHeight / echelle)) });
     };
     f();
     addEventListener('resize', f);
@@ -33,7 +36,7 @@ function useEchelle() {
 }
 
 export default function App() {
-  const echelle = useEchelle();
+  const { echelle, hauteur } = useEcran();
   const [session, setSession] = useState<'?' | 'non' | 'oui'>(ESSAI ? 'oui' : '?');
   const [ouvert, setOuvert] = useState(false);
 
@@ -54,9 +57,7 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', f);
   }, []);
 
-  useEffect(() => {
-    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') navigator.serviceWorker.register(`${process.env.NEXT_PUBLIC_BASE ?? ''}/sw.js`).catch(() => {});
-  }, []);
+  useEffect(surveiller, []);
 
   const oublie = async () => {
     verrou.oublier();
@@ -71,17 +72,20 @@ export default function App() {
   if (session === 'non') dejaOuvert.current = false;
 
   return (
-    <div className="scene" style={{ transform: `translateX(-50%) scale(${echelle})` }}>
+    <Manque.Provider value={844 - hauteur}>
+    <div className="scene" style={{ height: hauteur, transform: `translateX(-50%) scale(${echelle})` }}>
       {session === 'non' && <Connexion />}
       {session === 'oui' && dejaOuvert.current && <div inert={!ouvert} hidden={!ouvert}><Annee /></div>}
       {session === 'oui' && !ouvert && <Verrou onOuvert={() => setOuvert(true)} onOublie={oublie} />}
     </div>
+    </Manque.Provider>
   );
 }
 
 type Vue = { ecran: 'livre' } | { ecran: 'ajout' } | { ecran: 'case'; id: string } | { ecran: 'modif'; id: string } | { ecran: 'goals' } | { ecran: 'annees' };
 
 function Annee() {
+  const d = useManque();
   const jour = aujourdhui();
   const an = annee(jour);
   const [moments, setMoments] = useState<Moment[] | null>(null);
@@ -113,7 +117,7 @@ function Annee() {
 
   if (!moments) {
     return (
-      <div style={{ height: 844, display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>
+      <div style={{ height: 844 - d, display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>
         {panne ? <><p>Impossible de lire ton année. Vérifie le réseau.</p><button className="gros" onClick={charger}>Réessayer</button></> : <p>J&apos;ouvre ton livre…</p>}
       </div>
     );
@@ -137,7 +141,7 @@ function Annee() {
   return (
     <>
       {vue.ecran === 'goals' || vue.ecran === 'annees' ? (
-        <div style={{ height: 772, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+        <div style={{ height: 772 - d, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
           <h1 className="titre" style={{ margin: 0 }}>{vue.ecran === 'goals' ? 'Goals' : 'Mes années'}</h1>
           <p style={{ fontWeight: 600, color: '#5A5273' }}>Cette page arrive bientôt.</p>
         </div>

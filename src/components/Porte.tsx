@@ -2,10 +2,12 @@
 import { useEffect, useState } from 'react';
 import livre from '../art/entree';
 import { base } from '../lib/depot-base';
+import { useManque } from '../lib/ecran';
 import * as verrou from '../lib/verrou';
 import { ENCRE, Rayons } from './decor';
 
-const plein = { position: 'relative', height: 844 } as const;
+/** Sur un écran plus court, tout l'écran d'entrée remonte un peu. */
+const usePlein = () => ({ position: 'relative', height: 844, marginTop: -Math.min(useManque(), 26) } as const);
 
 function Titre({ texte }: { texte: string }) {
   // L'étiquette jaune s'adapte à la longueur du titre.
@@ -47,6 +49,7 @@ export function Connexion() {
   const [mail, setMail] = useState('');
   const [passe, setPasse] = useState('');
   const [etat, setEtat] = useState<'' | 'envoi' | 'erreur'>('');
+  const plein = usePlein();
   return (
     <div style={plein}>
       <svg viewBox="0 0 390 844" width={390} height={844} role="img" aria-label="My Years, ton livre fermé" style={{ position: 'absolute' }} dangerouslySetInnerHTML={{ __html: livre }} />
@@ -108,6 +111,8 @@ export function Verrou({ onOuvert, onOublie }: { onOuvert: () => void; onOublie:
   const [proposer, setProposer] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [essais, setEssais] = useState(0);
+  const plein = usePlein();
+  const bas = Math.max(0, useManque() - 40);
 
   const empreinte = () => verrou.ouvrirParEmpreinte().then((ok) => ok && onOuvert()).catch(() => {});
   useEffect(() => { if (!nouveau && verrou.aEmpreinte()) empreinte(); /* eslint-disable-next-line */ }, []);
@@ -169,8 +174,8 @@ export function Verrou({ onOuvert, onOublie }: { onOuvert: () => void; onOublie:
       <Titre texte={nouveau ? (premier ? 'Encore une fois' : 'Choisis un code') : 'Ton code'} />
       <span className="abs" role="status" style={{ left: -999 }}>{code.length} chiffres sur 4</span>
       <Pave onChiffre={chiffre} onEfface={() => !occupe && setCode(code.slice(0, -1))} onEmpreinte={!nouveau && verrou.aEmpreinte() ? empreinte : undefined} />
-      <p className="erreur abs" role="alert" style={{ left: 12, width: 366, top: 740, fontSize: 14 }}>{message}</p>
-      {!nouveau && <button className="lien abs" style={{ left: 12, width: 366, top: 764, color: '#5B2BE0' }} onClick={onOublie}>J&apos;ai oublié mon code</button>}
+      <p className="erreur abs" role="alert" style={{ left: 12, width: 366, top: 740 - bas, fontSize: 14 }}>{message}</p>
+      {!nouveau && <button className="lien abs" style={{ left: 12, width: 366, top: 764 - bas, color: '#5B2BE0' }} onClick={onOublie}>J&apos;ai oublié mon code</button>}
     </div>
   );
 }

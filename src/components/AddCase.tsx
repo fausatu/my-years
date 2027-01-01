@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { annee, aujourdhui, jourEnClair } from '../lib/dates';
+import { useManque } from '../lib/ecran';
 import { preparerPhoto } from '../lib/photo';
 import type { Depot, Goal, Moment, Saisie, TypeImage } from '../lib/types';
 import { Art, Autocollant, AUTOCOLLANTS, DESSINS } from './Art';
@@ -27,6 +28,10 @@ function Icone({ type }: { type: Exclude<TypeImage, 'aucune'> }) {
 type Props = { depot: Depot; goals: Goal[]; avant?: Moment; annee: number; onFermer: () => void; onEnregistrer: (s: Saisie) => Promise<void> };
 
 export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEnregistrer }: Props) {
+  // Sur un écran plus court, la photo perd un peu de hauteur et le bouton remonte.
+  const d = useManque();
+  const r = Math.max(0, d - 30);
+  const pts = `12,92 378,92 378,${350 - r} 12,${362 - r}`;
   const [phrase, setPhrase] = useState(avant?.phrase ?? '');
   const [type, setType] = useState<TypeImage>(avant?.imageType ?? 'aucune');
   const [nom, setNom] = useState<string | null>(avant?.imageRef ?? null);
@@ -78,7 +83,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
   const fleche = <svg width={14} height={18} viewBox="0 0 14 18" aria-hidden="true" style={{ display: 'inline-block', marginLeft: 12, verticalAlign: -3 }}><path d="M3 2L10 9 3 16" stroke="#5B2BE0" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
   return (
-    <form onSubmit={envoyer} style={{ position: 'relative', height: 844 }}>
+    <form onSubmit={envoyer} data-brouillon style={{ position: 'relative', height: 844 - d }}>
       <svg viewBox="0 0 390 844" width={390} height={844} aria-hidden="true" style={{ position: 'absolute' }}>
         <clipPath id="ah"><path d="M0 0H390V150L0 190Z" /></clipPath>
         <rect width={390} height={844} fill="#fff" />
@@ -90,14 +95,14 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
         </g>
         {type === 'aucune' ? (
           <>
-            <polygon points="12,92 378,92 378,350 12,362" fill="#F3EEFF" stroke="#5B2BE0" strokeWidth={5} strokeDasharray="14 10" strokeLinejoin="round" />
-            <Silhouette transform="translate(-196 100) scale(1.45)" />
+            <polygon points={pts} fill="#F3EEFF" stroke="#5B2BE0" strokeWidth={5} strokeDasharray="14 10" strokeLinejoin="round" />
+            <Silhouette transform={`translate(-196 ${100 - r}) scale(1.45)`} />
           </>
         ) : (
           <>
-            <clipPath id="ap"><polygon points="12,92 378,92 378,350 12,362" /></clipPath>
-            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={12} y={92} l={366} h={270} zone={{ x: 12, y: 92, l: 366, h: 258 }} /></g>
-            <polygon points="12,92 378,92 378,350 12,362" fill="none" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
+            <clipPath id="ap"><polygon points={pts} /></clipPath>
+            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={12} y={92} l={366} h={270 - r} zone={{ x: 12, y: 92, l: 366, h: 258 - r }} /></g>
+            <polygon points={pts} fill="none" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
           </>
         )}
       </svg>
@@ -105,11 +110,11 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
       <BoutonFermer label="Fermer sans garder" onClick={onFermer} />
 
       <input className="champ abs" aria-label="Raconte en une phrase" placeholder="Raconte en une phrase" value={phrase} maxLength={160} enterKeyHint="done"
-        onChange={(e) => setPhrase(e.target.value)} style={{ left: 12, top: 370, width: 366, background: phrase ? '#FFE600' : '#fff' }} />
+        onChange={(e) => setPhrase(e.target.value)} style={{ left: 12, top: 370 - r, width: 366, background: phrase ? '#FFE600' : '#fff' }} />
 
       {(Object.keys(ICONES) as (keyof typeof ICONES)[]).map((t, k) => (
         <button key={t} type="button" aria-pressed={type === t} onClick={() => choisir(t)} className="abs"
-          style={{ left: 12 + k * 127, top: 432, width: 112, height: 80, padding: 0, background: type === t ? '#FFE600' : '#fff', border: `4px solid ${ENCRE}`, boxShadow: type === t ? `5px 5px 0 ${ENCRE}` : 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>
+          style={{ left: 12 + k * 127, top: 432 - r, width: 112, height: 80, padding: 0, background: type === t ? '#FFE600' : '#fff', border: `4px solid ${ENCRE}`, boxShadow: type === t ? `5px 5px 0 ${ENCRE}` : 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>
           <Icone type={t} />{ICONES[t].nom}
         </button>
       ))}
@@ -130,7 +135,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
 
       {type === 'dessin' && Object.entries(DESSINS).map(([k, v], n) => (
         <button key={k} type="button" aria-label={v.nom} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
-          style={{ left: 12 + n * 127, top: 522, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#fff', overflow: 'hidden' }}>
+          style={{ left: 12 + n * 127, top: 522 - r, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#fff', overflow: 'hidden' }}>
           <svg viewBox="0 0 112 82" width="100%" height="100%"><Art depot={depot} type="dessin" nom={k} x={0} y={0} l={112} h={82} /></svg>
         </button>
       ))}
@@ -138,27 +143,27 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
         <>
           {rangee.map((k, n) => (
             <button key={k} type="button" aria-label={AUTOCOLLANTS[k].nom} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
-              style={{ left: 12 + n * 127, top: 522, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#F3EEFF' }}>
+              style={{ left: 12 + n * 127, top: 522 - r, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#F3EEFF' }}>
               <svg viewBox="-66 -66 132 132" width="100%" height="100%" aria-hidden="true"><Autocollant nom={k} /></svg>
             </button>
           ))}
           <button type="button" aria-label="Voir tous les autocollants" onClick={() => setPlanche(true)} className="titre abs"
-            style={{ left: 266, top: 522, width: 112, height: 86, background: '#fff', border: `4px solid ${ENCRE}`, fontFamily: "'Dela Gothic One', sans-serif", fontWeight: 400, fontSize: 17, lineHeight: '22px' }}>Tout<br />voir</button>
+            style={{ left: 266, top: 522 - r, width: 112, height: 86, background: '#fff', border: `4px solid ${ENCRE}`, fontFamily: "'Dela Gothic One', sans-serif", fontWeight: 400, fontSize: 17, lineHeight: '22px' }}>Tout<br />voir</button>
         </>
       )}
       {type === 'aucune' && (
-        <div className="abs" style={{ left: 0, width: 390, top: 536, textAlign: 'center', fontWeight: 600, fontSize: 16, lineHeight: '25px' }}>
+        <div className="abs" style={{ left: 0, width: 390, top: 536 - r, textAlign: 'center', fontWeight: 600, fontSize: 16, lineHeight: '25px' }}>
           Une image si tu veux.<br /><span style={{ color: '#5A5273' }}>Ta phrase suffit aussi.</span>
         </div>
       )}
 
-      <label style={{ ...ligne, top: 620 }}>
+      <label style={{ ...ligne, top: 620 - r }}>
         <span style={{ color: '#5A5273' }}>Date</span>
         <span>{jour === aujourdhui() ? "Aujourd'hui" : jourEnClair(jour)}{fleche}</span>
         <input type="date" aria-label="Date" value={jour} min={`${an}-01-01`} max={an === annee(aujourdhui()) ? aujourdhui() : `${an}-12-31`}
           onChange={(e) => e.target.value && setJour(e.target.value)} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* navigateur sans sélecteur */ } }} style={cache} />
       </label>
-      <label style={{ ...ligne, top: 668 }}>
+      <label style={{ ...ligne, top: 668 - r }}>
         <span style={{ color: '#5A5273' }}>Goal</span>
         <span style={{ maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{goals.find((g) => g.id === goalId)?.titre ?? 'Aucun'}{fleche}</span>
         <select aria-label="Goal" value={goalId ?? ''} onChange={(e) => setGoalId(e.target.value || null)} style={cache}>
@@ -166,8 +171,8 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
           {goals.map((g) => <option key={g.id} value={g.id}>{g.titre}</option>)}
         </select>
       </label>
-      {erreur && <p className="erreur abs" role="alert" style={{ left: 12, width: 366, top: 722, fontSize: 13, lineHeight: '16px' }}>{erreur}</p>}
-      <button className="gros abs" disabled={!phrase.trim() || envoi || lecture} style={{ left: 12, top: 760 }}>
+      {erreur && <p className="erreur abs" role="alert" style={{ left: 12, width: 366, top: 722 - r, fontSize: 13, lineHeight: '16px' }}>{erreur}</p>}
+      <button className="gros abs" disabled={!phrase.trim() || envoi || lecture} style={{ left: 12, top: 760 - d }}>
         {envoi || lecture ? 'Un instant…' : avant ? 'Enregistrer' : 'Ajouter à ma BD'}
       </button>
       {planche && <Autocollants choisi={nom} onChoisir={prendre} onFermer={() => setPlanche(false)} />}
