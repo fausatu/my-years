@@ -14,6 +14,7 @@ import { ENCRE } from './decor';
 import DetailGoal from './goals/DetailGoal';
 import FormGoal from './goals/FormGoal';
 import Mur from './goals/Mur';
+import MesAnnees from './MesAnnees';
 import OpenCase from './OpenCase';
 import { Connexion, Verrou } from './Porte';
 
@@ -95,7 +96,9 @@ type Vue =
 function Annee() {
   const d = useManque();
   const jour = aujourdhui();
-  const an = annee(jour);
+  const [an, setAn] = useState(annee(jour)); // le livre choisi, celui de l'année en cours à l'ouverture
+  const [charge, setCharge] = useState(0); // l'année dont les cases sont en mémoire
+  const [annees, setAnnees] = useState<number[]>([annee(jour)]);
   const [moments, setMoments] = useState<Moment[] | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [vue, setVue] = useState<Vue>({ ecran: 'livre' });
@@ -106,14 +109,19 @@ function Annee() {
 
   const charger = useCallback(() => {
     setPanne(false);
-    Promise.all([depot.moments(an), depot.goals(an), depot.infos(an)]).then(([m, g, i]) => { setMoments(m); setGoals(g); setInfos(i); }).catch(() => setPanne(true));
+    Promise.all([depot.moments(an), depot.goals(an), depot.infos(an)]).then(([m, g, i]) => { setMoments(m); setGoals(g); setInfos(i); setCharge(an); setPage(9999); }).catch(() => setPanne(true));
   }, [an]);
   useEffect(charger, [charger]);
+  useEffect(() => {
+    depot.annees().then((a) => setAnnees([...new Set([...a, annee(jour)])].sort())).catch(() => {});
+  }, [jour, vue.ecran]);
 
-  const pages = useMemo(() => feuilles(moments ?? [], mois(jour)), [moments, jour]);
+  // Un livre fini s'arrête à décembre, celui de l'année en cours au mois d'aujourd'hui.
+  const moisFin = an < annee(jour) ? 11 : an > annee(jour) ? 0 : mois(jour);
+  const pages = useMemo(() => feuilles(moments ?? [], moisFin), [moments, moisFin]);
   const tri = useMemo(() => pages.flatMap((p) => p.cases), [pages]);
   const versLivre = () => setVue({ ecran: 'livre' });
-  const versPage = (m: Moment, liste: Moment[]) => setPage(feuilles(liste, mois(jour)).findIndex((f) => f.cases.some((c) => c.id === m.id)));
+  const versPage = (m: Moment, liste: Moment[]) => setPage(feuilles(liste, moisFin).findIndex((f) => f.cases.some((c) => c.id === m.id)));
 
   const enregistrer = async (s: Saisie, avant?: Moment) => {
     const m = await depot.enregistrer(s, avant);
@@ -188,12 +196,11 @@ function Annee() {
         <Mur annee={an} goals={goals} moments={moments} filRouge={infos.filRouge}
           onOuvrir={(id) => setVue({ ecran: 'goal', id })} onAjouter={() => setVue({ ecran: 'goalForm' })} />
       ) : vue.ecran === 'annees' ? (
-        <div style={{ height: 772 - d, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-          <h1 className="titre" style={{ margin: 0 }}>Mes années</h1>
-          <p style={{ fontWeight: 600, color: '#5A5273' }}>Cette page arrive bientôt.</p>
-        </div>
+        <MesAnnees annees={annees} choisie={an} onChoisir={setAn} onOuvrir={(x) => { setAn(x); versLivre(); }} />
+      ) : charge !== an ? (
+        <div style={{ height: 772 - d, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>{panne ? <button className="gros" onClick={charger}>Réessayer</button> : <p>J&apos;ouvre ton livre…</p>}</div>
       ) : (
-        <Book depot={depot} annee={an} pages={pages} page={page} onPage={setPage} neuve={neuve}
+        <Book key={an} depot={depot} annee={an} pages={pages} page={page} onPage={setPage} neuve={neuve}
           onAjouter={() => { setNeuve(null); setVue({ ecran: 'ajout' }); }}
           onOuvrir={(id) => { setNeuve(null); setVue({ ecran: 'case', id }); }} />
       )}
