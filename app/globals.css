@@ -8,7 +8,7 @@ button { cursor: pointer; font-weight: 600; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 4px solid var(--cyan); outline-offset: 2px; }
 svg { display: block; }
-svg text { font-family: Lexend, sans-serif; font-weight: 600; }
+svg text:not([font-family]) { font-family: Lexend, sans-serif; font-weight: 600; }
 svg text.titre { font-family: 'Dela Gothic One', sans-serif; font-weight: 400; }
 [role='button'] { cursor: pointer; }
 .abs { position: absolute; }
