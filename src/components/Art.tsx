@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
+import { AUTOCOLLANTS } from '../art/autocollants';
 import classe from '../art/classe';
 import film from '../art/film';
 import mer from '../art/mer';
@@ -11,11 +12,7 @@ export const DESSINS: Record<string, { nom: string; art: string; cadre: Boite; e
   main: { nom: 'Main levée', art: classe, cadre: [0, 0, 366, 320], entier: [0, 0, 366, 320] },
   mer: { nom: 'Face à la mer', art: mer, cadre: [0, 0, 366, 300], entier: [0, 0, 366, 300] },
 };
-export const AUTOCOLLANTS: Record<string, { nom: string; fond: string; forme: string }> = {
-  etoile: { nom: 'Étoile', fond: '#5B2BE0', forme: 'M100 22L120 72 174 76 133 111 146 164 100 135 54 164 67 111 26 76 80 72Z' },
-  coeur: { nom: 'Cœur', fond: '#1CCBEF', forme: 'M100 168C40 126 22 98 22 70C22 44 42 28 64 28C80 28 93 37 100 52C107 37 120 28 136 28C158 28 178 44 178 70C178 98 160 126 100 168Z' },
-  eclat: { nom: 'Éclat', fond: '#FF2E88', forme: 'M100 16L117 56 160 40 144 83 184 100 144 117 160 160 117 144 100 184 83 144 40 160 56 117 16 100 56 83 40 40 83 56Z' },
-};
+export { AUTOCOLLANTS };
 
 /** Chaque copie d'un dessin reçoit ses propres identifiants, pour que les dégradés ne se mélangent pas. */
 function renommer(art: string, suffixe: string) {
@@ -31,6 +28,11 @@ export function usePhoto(depot: Depot, ref: string | null) {
     return () => { vivant = false; };
   }, [depot, ref]);
   return url;
+}
+
+export function Autocollant({ nom, transform }: { nom: string | null; transform?: string }) {
+  const a = AUTOCOLLANTS[nom ?? ''] ?? AUTOCOLLANTS.etoile;
+  return <g transform={transform} dangerouslySetInnerHTML={{ __html: a.art }} />;
 }
 
 type Props = {
@@ -57,12 +59,15 @@ export function Art({ depot, type, nom, x, y, l, h, mode = 'cadre', apercu }: Pr
     );
   }
   if (type === 'autocollant') {
-    const a = AUTOCOLLANTS[nom ?? ''] ?? AUTOCOLLANTS.etoile;
+    // Rayons violets derrière, l'autocollant en entier au milieu.
     return (
-      <svg x={x} y={y} width={l} height={h} viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" overflow="hidden">
-        <rect x={-300} y={-300} width={800} height={800} fill={a.fond} />
-        <path d={a.forme} fill="none" stroke="#fff" strokeWidth={20} strokeLinejoin="round" />
-        <path d={a.forme} fill="#FFE600" stroke="#150A35" strokeWidth={6} strokeLinejoin="round" />
+      <svg x={x} y={y} width={l} height={h} viewBox="-70 -68 140 136" preserveAspectRatio="xMidYMid meet" overflow="hidden">
+        <rect x={-500} y={-500} width={1000} height={1000} fill="#5B2BE0" />
+        {Array.from({ length: 18 }, (_, i) => {
+          const a = (i * Math.PI) / 9;
+          return <path key={i} d={`M0 0L${500 * Math.cos(a)} ${500 * Math.sin(a)} ${500 * Math.cos(a + 0.17)} ${500 * Math.sin(a + 0.17)}Z`} fill="#6B3DF0" />;
+        })}
+        <Autocollant nom={nom} transform="rotate(-4)" />
       </svg>
     );
   }

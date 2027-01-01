@@ -5,6 +5,7 @@ import { lignes } from '../lib/texte';
 import type { Depot, Moment } from '../lib/types';
 import { Art } from './Art';
 import { Chevron, ENCRE, Etiquette, Rayons, Silhouette } from './decor';
+import PhraseSeule from './PhraseSeule';
 
 const L = 362, H = 662;
 type Pt = [number, number][];
@@ -14,19 +15,23 @@ const TC: Pt = [[192, 364], [348, 354], [348, 608], [180, 608]];
 const SEULE: Pt = [[14, 14], [348, 14], [348, 608], [14, 608]];
 const BAS: Pt = [[14, 376], [348, 354], [348, 608], [14, 608]];
 
-export type Feuille = { mois: number; cases: Moment[]; suite: boolean; no: number; total: number };
+export type Feuille = { mois: number; cases: Moment[]; suite: boolean; no: number; total: number; rang: number };
 
 /** Trois moments par page. Les mois sans rien sont sautés, sauf le mois en cours qui porte « À suivre ». */
 export function feuilles(moments: Moment[], moisEnCours: number): Feuille[] {
   const tri = [...moments].sort((a, b) => a.jour.localeCompare(b.jour) || a.creeLe.localeCompare(b.creeLe));
   const dernier = Math.max(moisEnCours, ...tri.map((m) => mois(m.jour)));
   const out: Feuille[] = [];
+  let rang = 0; // place du moment dans l'année, pour alterner les décors
   for (let m = 0; m <= dernier; m++) {
     const duMois = tri.filter((x) => mois(x.jour) === m);
     const paquets: Moment[][] = [];
     for (let i = 0; i < duMois.length; i += 3) paquets.push(duMois.slice(i, i + 3));
     if (m === dernier && (!paquets.length || paquets[paquets.length - 1].length === 3)) paquets.push([]);
-    paquets.forEach((cases, i) => out.push({ mois: m, cases, suite: m === dernier && i === paquets.length - 1, no: i + 1, total: paquets.length }));
+    paquets.forEach((cases, i) => {
+      out.push({ mois: m, cases, suite: m === dernier && i === paquets.length - 1, no: i + 1, total: paquets.length, rang });
+      rang += cases.length;
+    });
   }
   return out;
 }
@@ -37,7 +42,6 @@ const boite = (q: Pt) => {
   return { x, y, l: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
 const points = (q: Pt) => q.map((p) => p.join(',')).join(' ');
-const FONDS = ['#5B2BE0', '#1CCBEF', '#FF2E88'];
 
 function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Moment; q: Pt; id: string; rang: number; neuve: boolean }) {
   const b = boite(q);
@@ -45,27 +49,15 @@ function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Mom
   const basGauche = q[3], basDroit = q[2];
   const largeurBas = basDroit[0] - basGauche[0];
   const cartouche = sans ? null : lignes(moment.phrase, Math.min(largeurBas, b.l) - 40, "600 15px Lexend", 2);
-  const grand = sans ? lignes(moment.phrase, b.l - 44, `400 ${b.l > 200 ? 26 : 17}px 'Dela Gothic One'`, b.h > 280 ? 6 : 5) : null;
-  const pas = b.l > 200 ? 34 : 23;
   const hc = cartouche ? 12 + cartouche.lignes.length * 18 : 0;
   return (
     <g role="button" tabIndex={0} aria-label={`Revoir le moment, ${moment.phrase}`} data-moment={moment.id}>
       {neuve && <polygon points={points(q)} fill="#FFE600" stroke="#FFE600" strokeWidth={17} strokeLinejoin="round" />}
       <clipPath id={id}><polygon points={points(q)} /></clipPath>
       <g clipPath={`url(#${id})`}>
-        {grand ? (
-          <>
-            <rect x={b.x} y={b.y} width={b.l} height={b.h} fill={FONDS[rang % 3]} />
-            <g fill="#fff" stroke={ENCRE} strokeWidth={4.5} strokeLinejoin="round">
-              <rect x={b.x + 12} y={b.y + (b.h - grand.lignes.length * pas) / 2 - 16} width={b.l - 24} height={grand.lignes.length * pas + 28} />
-            </g>
-            {grand.lignes.map((t, i) => (
-              <text key={i} className="titre" x={b.x + b.l / 2} y={b.y + (b.h - grand.lignes.length * pas) / 2 + pas * (i + 0.72)} textAnchor="middle" fontSize={b.l > 200 ? 26 : 17} fill={ENCRE}>{t}</text>
-            ))}
-          </>
-        ) : (
-          <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} />
-        )}
+        {sans
+          ? <PhraseSeule phrase={moment.phrase} b={b} decor={rang % 3} />
+          : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} />}
       </g>
       <polygon points={points(q)} fill="transparent" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
       {cartouche && (() => {
@@ -112,7 +104,7 @@ function Page({ depot, f, j, neuve }: { depot: Depot; f: Feuille; j: number; neu
       {coin
         ? <path d={`M2.500 2.500H${L - 2.5}V${H - 46}L${L - 46} ${H - 2.5}H2.500Z`} fill="#fff" stroke={ENCRE} strokeWidth={5} strokeLinejoin="round" />
         : <rect x={2.5} y={2.5} width={L - 5} height={H - 5} fill="#fff" stroke={ENCRE} strokeWidth={5} />}
-      {f.cases.map((m, i) => <Case key={m.id} depot={depot} moment={m} q={formes[i]} id={`q${j}-${i}`} rang={f.no * 3 + i + f.mois} neuve={m.id === neuve} />)}
+      {f.cases.map((m, i) => <Case key={m.id} depot={depot} moment={m} q={formes[i]} id={`q${j}-${i}`} rang={f.rang + i} neuve={m.id === neuve} />)}
       {f.suite && n === 0 && (
         <>
           <text className="titre" x={20} y={76} fontSize={MOIS[f.mois].length > 7 ? 40 : 48} fill={ENCRE}>{MOIS[f.mois]}</text>

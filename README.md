@@ -27,4 +27,4 @@ Les pages Goals et Mes années viennent ensuite.
 
 Ouvre `src/lib/dates.ts` et regarde la liste `MOIS`. Change un nom de mois, lance `npm run essai`, regarde l'en-tête du livre, puis remets-le.
 
-Ensuite ouvre `src/components/Art.tsx`, trouve `AUTOCOLLANTS` et change la couleur `fond` d'un autocollant. C'est la même idée, un objet avec un nom et des réglages.
+Ensuite ouvre `src/components/Art.tsx`, trouve `DESSINS` et change le `nom` d'un dessin. C'est la même idée, un objet avec un nom et des réglages.

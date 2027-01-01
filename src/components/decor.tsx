@@ -47,7 +47,7 @@ export function BoutonFermer({ onClick, label }: { onClick: () => void; label: s
 
 export function Chevron({ sens, couleur = '#5B2BE0' }: { sens: -1 | 1; couleur?: string }) {
   return (
-    <svg viewBox="0 0 46 46" width={46} height={46} aria-hidden="true">
+    <svg viewBox="0 0 46 46" width={46} height={46} aria-hidden="true" style={{ flexShrink: 0 }}>
       <path d={`M${23 - 6 * sens} 12L${23 + 6 * sens} 23 ${23 - 6 * sens} 34`} stroke={couleur} strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

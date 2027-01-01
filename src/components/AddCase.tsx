@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { annee, aujourdhui, jourEnClair } from '../lib/dates';
 import { preparerPhoto } from '../lib/photo';
 import type { Depot, Goal, Moment, Saisie, TypeImage } from '../lib/types';
-import { Art, AUTOCOLLANTS, DESSINS } from './Art';
+import { Art, Autocollant, AUTOCOLLANTS, DESSINS } from './Art';
+import Autocollants from './Autocollants';
 import { BoutonFermer, ENCRE, Rayons, Silhouette } from './decor';
 
 const ICONES: Record<Exclude<TypeImage, 'aucune'>, { nom: string; couleur: string }> = {
@@ -35,6 +36,12 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const fichier = useRef<HTMLInputElement>(null);
+  const [planche, setPlanche] = useState(false);
+  // Les deux autocollants proposés sous les tuiles, celui déjà choisi en premier.
+  const [rangee, setRangee] = useState<string[]>(() => {
+    const deja = avant?.imageType === 'autocollant' && avant.imageRef && AUTOCOLLANTS[avant.imageRef] ? avant.imageRef : 'etoile';
+    return [deja, deja === 'soleil' ? 'etoile' : 'soleil'];
+  });
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
@@ -42,7 +49,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
     if (t === 'photo') { fichier.current?.click(); return; }
     // Retoucher la même tuile enlève l'image : elle reste facultative.
     if (type === t) { setType('aucune'); setNom(null); }
-    else { setType(t); setNom(Object.keys(t === 'dessin' ? DESSINS : AUTOCOLLANTS)[0]); }
+    else { setType(t); setNom(t === 'dessin' ? Object.keys(DESSINS)[0] : rangee[0]); }
     setPhoto(null);
   };
 
@@ -59,7 +66,11 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
     }
   };
 
-  const choix = type === 'dessin' ? DESSINS : type === 'autocollant' ? AUTOCOLLANTS : null;
+  const prendre = (k: string) => {
+    if (!rangee.includes(k)) setRangee([k, rangee[0]]);
+    setNom(k);
+    setPlanche(false);
+  };
   const titre = avant ? 'Modifier la case' : 'Nouvelle case';
   const ligne = { position: 'absolute' as const, left: 12, width: 366, height: 48, borderBottom: '2px solid rgba(21,10,53,.18)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px', fontWeight: 600, fontSize: 16 };
   const cache = { position: 'absolute' as const, inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: 16, cursor: 'pointer' };
@@ -114,12 +125,24 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
         } catch { setErreur("Cette photo n'a pas pu être lue."); }
       }} />
 
-      {choix && Object.entries(choix).map(([k, v], n) => (
+      {type === 'dessin' && Object.entries(DESSINS).map(([k, v], n) => (
         <button key={k} type="button" aria-label={v.nom} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
           style={{ left: 12 + n * 127, top: 522, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#fff', overflow: 'hidden' }}>
-          <svg viewBox="0 0 112 82" width="100%" height="100%"><Art depot={depot} type={type} nom={k} x={0} y={0} l={112} h={82} /></svg>
+          <svg viewBox="0 0 112 82" width="100%" height="100%"><Art depot={depot} type="dessin" nom={k} x={0} y={0} l={112} h={82} /></svg>
         </button>
       ))}
+      {type === 'autocollant' && (
+        <>
+          {rangee.map((k, n) => (
+            <button key={k} type="button" aria-label={AUTOCOLLANTS[k].nom} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
+              style={{ left: 12 + n * 127, top: 522, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#F3EEFF' }}>
+              <svg viewBox="-66 -66 132 132" width="100%" height="100%" aria-hidden="true"><Autocollant nom={k} /></svg>
+            </button>
+          ))}
+          <button type="button" aria-label="Voir tous les autocollants" onClick={() => setPlanche(true)} className="titre abs"
+            style={{ left: 266, top: 522, width: 112, height: 86, background: '#fff', border: `4px solid ${ENCRE}`, fontFamily: "'Dela Gothic One', sans-serif", fontWeight: 400, fontSize: 17, lineHeight: '22px' }}>Tout<br />voir</button>
+        </>
+      )}
       {type === 'aucune' && (
         <div className="abs" style={{ left: 0, width: 390, top: 536, textAlign: 'center', fontWeight: 600, fontSize: 16, lineHeight: '25px' }}>
           Une image si tu veux.<br /><span style={{ color: '#5A5273' }}>Ta phrase suffit aussi.</span>
@@ -144,6 +167,7 @@ export default function AddCase({ depot, goals, avant, annee: an, onFermer, onEn
       <button className="gros abs" disabled={!phrase.trim() || envoi} style={{ left: 12, top: 760 }}>
         {envoi ? 'Un instant…' : avant ? 'Enregistrer' : 'Ajouter à ma BD'}
       </button>
+      {planche && <Autocollants choisi={nom} onChoisir={prendre} onFermer={() => setPlanche(false)} />}
     </form>
   );
 }
