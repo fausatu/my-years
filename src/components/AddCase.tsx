@@ -54,6 +54,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const forme = photo ? formePhoto : formeGardee;
   const [planche, setPlanche] = useState(false);
   const [poses, setPoses] = useState(false);
+  const [choixGoal, setChoixGoal] = useState(false);
   // Les deux dessins proposés sous les tuiles, celui déjà choisi en premier.
   const [dessins, setDessins] = useState<string[]>(() => {
     const deja = avant?.imageType === 'dessin' && avant.imageRef && DESSINS[avant.imageRef] ? avant.imageRef : 'saute';
@@ -209,14 +210,10 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
         <input type="date" aria-label="Date" value={jour} min={`${an}-01-01`} max={an === annee(aujourdhui()) ? aujourdhui() : `${an}-12-31`}
           onChange={(e) => e.target.value && setJour(e.target.value)} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* navigateur sans sélecteur */ } }} style={cache} />
       </label>
-      <label style={{ ...ligne, top: 668 - r }}>
+      <button type="button" aria-label="Goal" onClick={() => setChoixGoal(true)} style={{ ...ligne, top: 668 - r, background: 'none', borderTop: 0, borderLeft: 0, borderRight: 0 }}>
         <span style={{ color: '#5A5273' }}>Goal</span>
-        <span style={{ maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{goals.find((g) => g.id === goalId)?.titre ?? 'Aucun'}{fleche}</span>
-        <select aria-label="Goal" value={goalId ?? ''} onChange={(e) => setGoalId(e.target.value || null)} style={cache}>
-          <option value="">Aucun</option>
-          {goals.map((g) => <option key={g.id} value={g.id}>{g.titre}</option>)}
-        </select>
-      </label>
+        <span style={{ maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{goal?.titre ?? 'Aucun'}{fleche}</span>
+      </button>
       {erreur && <p className="erreur abs" role="alert" style={{ left: 12, width: 366, top: 722 - r, fontSize: 13, lineHeight: '16px' }}>{erreur}</p>}
       <button className="gros abs" disabled={!phrase.trim() || envoi || lecture} style={{ left: 12, top: 760 - d }}>
         {envoi || lecture ? 'Un instant…' : avant ? 'Enregistrer' : 'Ajouter à ma BD'}
@@ -224,6 +221,14 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
       {poses && (
         <Planche titre="Moi en dessin" choisi={nom} onChoisir={prendreDessin} onFermer={() => setPoses(false)}
           choix={Object.entries(DESSINS).map(([cle, v]) => ({ cle, nom: v.nom, image: <Art depot={depot} type="dessin" nom={cle} x={0} y={0} l={112} h={100} /> }))} />
+      )}
+      {choixGoal && (
+        <Planche titre="Quel goal ?" entiers choisi={goalId ?? ''} onFermer={() => setChoixGoal(false)}
+          onChoisir={(id) => { setGoalId(id || null); setChoixGoal(false); }}
+          choix={[
+            { cle: '', nom: 'Aucun goal', vide: true, image: null },
+            ...goals.map((g) => ({ cle: g.id, nom: g.titre, image: <ArtGoal cle={cleAffiche(g)} goal={g} x={0} y={0} l={112} h={100} /> })),
+          ]} />
       )}
       {planche && <Autocollants choisi={nom} onChoisir={prendre} onFermer={() => setPlanche(false)} />}
     </form>
