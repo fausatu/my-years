@@ -22,7 +22,7 @@ const colonne = (x0: number, x1: number, y0: number, y1: number, penche: [number
   [[x0 + penche[0], y0], [x1 + penche[1], y0], [x1 - penche[1], y1], [x0 - penche[0], y1]];
 
 const largeurPour = (forme: number | null, h: number, defaut: number, min: number, max: number) =>
-  forme ? borne(forme * (h - PHRASE), min, max) : defaut;
+  forme ? borne(forme * (h - 14) + 14, min, max) : defaut;
 
 /** « formes » : la forme de chaque photo, ou null quand la case s'adapte à tout (dessin, autocollant, phrase, « À suivre »). */
 export function disposer(formes: (number | null)[], phrase: (i: number, q: Pt) => number = () => PHRASE): Pt[] {
@@ -89,7 +89,7 @@ const BAS: Pt = [[G, 336], [D, 324], [D, B], [G, B]];
 const MILIEU: Pt = [[G, 163], [D, 163], [D, 459], [G, 459]];
 
 /** La page quand au moins une case est pleine. */
-export function enRangees(pleines: boolean[]): Pt[] {
+export function enRangees(pleines: boolean[], formes: (number | null)[] = []): Pt[] {
   const r = rangees(pleines);
   const out: Pt[] = [];
   r.forEach((cases, k) => {
@@ -97,8 +97,13 @@ export function enRangees(pleines: boolean[]): Pt[] {
     if (cases.length === 1) { out[cases[0]] = q; return; }
     const [hg, hd, bd, bg] = q;
     const y = (a: number[], b: number[], x: number) => a[1] + ((b[1] - a[1]) * (x - G)) / W;
-    out[cases[0]] = [hg, [182, y(hg, hd, 182)], [170, y(bg, bd, 170)], bg];
-    out[cases[1]] = [[196, y(hg, hd, 196)], hd, bd, [184, y(bg, bd, 184)]];
+    // Chaque photo a la largeur de sa forme ; sa voisine (ou « À suivre ») prend le reste.
+    const [a, b] = [formes[cases[0]] ?? null, formes[cases[1]] ?? null];
+    const h = B - q[1][1] > 0 ? q[2][1] - q[1][1] : 280;
+    const large = (f: number | null, autre: number) => largeurPour(f, h, autre, 140, W - 152);
+    const x = G + (a ? large(a, W / 2) : b ? W - 14 - large(b, W / 2) : W / 2 - 7);
+    out[cases[0]] = [hg, [x + 6, y(hg, hd, x + 6)], [x - 6, y(bg, bd, x - 6)], bg];
+    out[cases[1]] = [[x + 20, y(hg, hd, x + 20)], hd, bd, [x + 8, y(bg, bd, x + 8)]];
   });
   return out;
 }

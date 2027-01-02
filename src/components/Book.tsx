@@ -47,12 +47,14 @@ const boite = (q: Pt) => {
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, l: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
-/** Le plus grand rectangle droit dans la case (dont les bords sont en biais), au-dessus de la phrase. */
-const zonePhoto = (q: Pt, cartouche: number) => {
-  const x = Math.max(q[0][0], q[3][0]) + 6;
-  const y = Math.max(q[0][1], q[1][1]) + 6;
-  const l = Math.min(q[1][0], q[2][0]) - 6 - x;
-  const h = Math.min(q[2][1], q[3][1]) - (cartouche ? cartouche + 16 : 6) - y;
+/** La phrase est à cheval sur le bord du bas : seules les très longues prennent de la place à la photo. */
+const reserve = (hauteur: number) => Math.max(0, hauteur - 56);
+/** Le plus grand rectangle droit dans la case (dont les bords sont en biais), avec une petite marge. */
+const zonePhoto = (q: Pt, phrase: number) => {
+  const x = Math.max(q[0][0], q[3][0]) + 7;
+  const y = Math.max(q[0][1], q[1][1]) + 7;
+  const l = Math.min(q[1][0], q[2][0]) - 7 - x;
+  const h = Math.min(q[2][1], q[3][1]) - 7 - reserve(phrase) - y;
   return { x, y, l, h };
 };
 const points = (q: Pt) => q.map((p) => p.join(',')).join(' ');
@@ -88,7 +90,9 @@ function Legende({ moment, q, style }: { moment: Moment; q: Pt; style: Style }) 
   const m = legende(moment, q, style);
   if (!m) return null;
   const bas = Math.min(q[2][1], q[3][1]);
-  const y = pleine(moment) ? Math.min((q[2][1] + q[3][1]) / 2 - m.h / 2, 630 - m.h) : bas - m.h - 9;
+  const y = pleine(moment)
+    ? Math.min((q[2][1] + q[3][1]) / 2 - m.h / 2, 630 - m.h)
+    : Math.min(Math.max(bas - m.h / 2, bas - 29 - reserve(m.h)), 634 - m.h);
   return <g data-moment={moment.id}><TexteCase m={m} style={style} x={(q[3][0] + q[2][0] - m.l) / 2 - 2} y={y} /></g>;
 }
 
@@ -115,10 +119,10 @@ function Page({ depot, f, j, neuve, habits }: { depot: Depot; f: Feuille; j: num
   const n = f.cases.length;
   const photos = useFormes(depot, f.cases);
   // « À suivre » est une case comme les autres, qui s'adapte à la place qui reste.
-  const place = (i: number, q: Pt) => (f.cases[i] ? legende(f.cases[i], q, habits.get(f.cases[i].id)!)?.h ?? 0 : 0);
+  const place = (i: number, q: Pt) => (f.cases[i] ? reserve(legende(f.cases[i], q, habits.get(f.cases[i].id)!)?.h ?? 0) + 2 : 0);
   const pleines = f.cases.map(pleine);
   if (f.suite && n && n < 3) pleines.push(false);
-  const formes = pleines.includes(true) ? enRangees(pleines)
+  const formes = pleines.includes(true) ? enRangees(pleines, photos.map((x, i) => (pleines[i] ? null : x)))
     : f.suite && n ? disposer([...photos, null], place) : disposer(photos, place);
   const coin = !f.suite;
   return (
