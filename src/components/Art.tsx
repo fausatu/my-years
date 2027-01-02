@@ -21,6 +21,9 @@ export const GROUPES: Record<string, string> = {};
 
 /** Ajoute les dessins personnels, reçus une fois connecté. Une scène rejoint les dessins pleine case. */
 export function ajouterPerso(liste: Perso[]) {
+  // La liste reçue remplace la précédente, pour qu'un dessin retiré ne reste pas affiché.
+  for (const k of Object.keys(GROUPES)) { delete GROUPES[k]; delete AUTOCOLLANTS[k]; }
+  for (const k of Object.keys(DESSINS)) if (k.startsWith('moi/')) delete DESSINS[k];
   for (const a of liste) {
     if (a.scene) DESSINS[a.cle] = { nom: a.nom, art: a.art, cadre: [0, 0, 366, 320], entier: [0, 0, 366, 320] };
     else { AUTOCOLLANTS[a.cle] = { nom: a.nom, art: a.art }; GROUPES[a.cle] = a.groupe || 'Moi'; }
