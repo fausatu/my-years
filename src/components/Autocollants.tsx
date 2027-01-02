@@ -3,12 +3,17 @@ import { AUTOCOLLANTS, Autocollant } from './Art';
 import { BoutonFermer, ENCRE, Rayons } from './decor';
 
 const MOTS = ['waouh', 'ha-ha', 'yes', 'trop-bien', 'couronne', 'lunettes', 'chapeau-de-fete', 'noeud'];
-const CLES = Object.keys(AUTOCOLLANTS);
-const GROUPES: [string, string[]][] = [
-  ['Mood', CLES.filter((k) => k.startsWith('mood-'))],
-  ['Mots et accessoires', MOTS],
-  ['Le reste', CLES.filter((k) => !k.startsWith('mood-') && !MOTS.includes(k))],
-];
+/** Calculés à l'ouverture : les autocollants personnels arrivent après la connexion. */
+function groupes(): [string, string[]][] {
+  const cles = Object.keys(AUTOCOLLANTS);
+  const tous: [string, string[]][] = [
+    ['Moi', cles.filter((k) => k.startsWith('moi/'))],
+    ['Mood', cles.filter((k) => k.startsWith('mood-'))],
+    ['Mots et accessoires', MOTS],
+    ['Le reste', cles.filter((k) => !k.startsWith('moi/') && !k.startsWith('mood-') && !MOTS.includes(k))],
+  ];
+  return tous.filter(([, c]) => c.length);
+}
 
 /** La planche des autocollants, qui défile, par-dessus l'écran d'ajout. */
 export default function Autocollants({ choisi, onChoisir, onFermer }: { choisi: string | null; onChoisir: (nom: string) => void; onFermer: () => void }) {
@@ -27,7 +32,7 @@ export default function Autocollants({ choisi, onChoisir, onFermer }: { choisi: 
       <h2 className="titre abs" style={{ left: 30, top: 31, margin: 0, fontSize: 25, lineHeight: '34px', transform: 'rotate(-2deg)' }}>Autocollants</h2>
       <BoutonFermer label="Fermer les autocollants" onClick={onFermer} />
       <div className="abs" style={{ left: 0, top: 101, width: 390, height: 743 - d, overflowY: 'auto', touchAction: 'pan-y', display: 'grid', gridTemplateColumns: 'repeat(4, 84px)', gridAutoRows: 'max-content', gap: 10, padding: '12px 12px', boxSizing: 'border-box', alignContent: 'start' }}>
-        {GROUPES.flatMap(([titre, cles]) => [
+        {groupes().flatMap(([titre, cles]) => [
           <h3 key={titre} className="titre" style={{ gridColumn: '1 / -1', margin: '4px 0 0', fontSize: 16 }}>{titre}</h3>,
           ...cles.map((k, i) => (
             <button key={k} type="button" aria-pressed={choisi === k} onClick={() => onChoisir(k)}

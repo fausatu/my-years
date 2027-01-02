@@ -17,6 +17,11 @@ export const DESSINS: Record<string, { nom: string; art: string; cadre: Boite; e
 for (const [k, p] of Object.entries(POSES)) DESSINS[k] = { ...p, cadre: [0, 0, 366, 320], entier: [0, 0, 366, 320] };
 export { AUTOCOLLANTS };
 
+/** Ajoute les autocollants personnels, reçus de la base une fois connecté. */
+export function ajouterPerso(liste: { cle: string; nom: string; art: string }[]) {
+  for (const a of liste) AUTOCOLLANTS[a.cle] = { nom: a.nom, art: a.art };
+}
+
 /** Le dessin montré par une case, s'il y en a un (un dessin de Fausat ou l'image d'un goal). */
 export function dessinDe(type: TypeImage, nom: string | null) {
   if (type === 'dessin') { const d = DESSINS[nom ?? ''] ?? DESSINS.film; return { art: d.art, vue: d.entier }; }

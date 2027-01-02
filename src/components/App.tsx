@@ -10,6 +10,7 @@ import type { Depot, Goal, Moment, Saisie, SaisieGoal, Annee as Infos } from '..
 import { styles } from '../lib/etiquette';
 import * as verrou from '../lib/verrou';
 import AddCase from './AddCase';
+import { ajouterPerso } from './Art';
 import Book, { feuilles } from './Book';
 import { ENCRE } from './decor';
 import DetailGoal from './goals/DetailGoal';
@@ -136,7 +137,8 @@ function Annee() {
 
   const charger = useCallback(() => {
     setPanne(false);
-    Promise.all([depot.moments(an), depot.goals(an), depot.infos(an)]).then(([m, g, i]) => { setMoments(m); setGoals(g); setInfos(i); setCharge(an); setPage(9999); }).catch(() => setPanne(true));
+    // Sans les autocollants personnels (hors connexion), le livre s'ouvre quand même.
+    Promise.all([depot.moments(an), depot.goals(an), depot.infos(an), depot.perso().then(ajouterPerso).catch(() => {})]).then(([m, g, i]) => { setMoments(m); setGoals(g); setInfos(i); setCharge(an); setPage(9999); }).catch(() => setPanne(true));
   }, [an]);
   useEffect(charger, [charger]);
   useEffect(() => {

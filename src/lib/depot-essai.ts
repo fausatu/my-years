@@ -61,6 +61,8 @@ export const depotEssai: Depot = {
     await faire('moments', 'readwrite', (s) => s.put(moment));
     return moment;
   },
+  // En essai, un faux autocollant personnel (un simple rond) pour voir le groupe « Moi ».
+  async perso() { return [{ cle: 'moi/essai', nom: 'Essai', art: '<circle r="46" fill="#1CCBEF" stroke="#fff" stroke-width="10"/>' }]; },
   async supprimer(m) {
     await faire('moments', 'readwrite', (s) => s.delete(m.id));
     if (m.imageType === 'photo' && m.imageRef) await faire('photos', 'readwrite', (s) => s.delete(m.imageRef!));

@@ -147,3 +147,17 @@ alter table public.myyears_moments
 
 -- Autocollants collés sur la photo d'un moment.
 alter table public.myyears_moments add column colles jsonb;
+
+-- Autocollants personnels : privés, lisibles seulement par leur propriétaire.
+create table public.myyears_autocollants (
+  proprietaire uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  cle text not null check (cle like 'moi/%'),
+  nom text not null,
+  art text not null,
+  ordre int not null default 0,
+  primary key (proprietaire, cle)
+);
+alter table public.myyears_autocollants enable row level security;
+create policy "ses autocollants" on public.myyears_autocollants for select to authenticated
+  using (proprietaire = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())));
+revoke all on public.myyears_autocollants from anon;

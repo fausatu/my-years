@@ -69,7 +69,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const affiche = goal && cleAffiche(goal) !== 'tomes' ? cleAffiche(goal) : null;
   // Les deux autocollants proposés sous les tuiles, celui déjà choisi en premier.
   const [rangee, setRangee] = useState<string[]>(() => {
-    const deja = avant?.imageType === 'autocollant' && avant.imageRef && AUTOCOLLANTS[avant.imageRef] ? avant.imageRef : 'mood-joie';
+    const deja = avant?.imageType === 'autocollant' && avant.imageRef && AUTOCOLLANTS[avant.imageRef] ? avant.imageRef : AUTOCOLLANTS['moi/joie'] ? 'moi/joie' : 'mood-joie';
     return [deja, deja === 'etoile' ? 'mood-joie' : 'etoile'];
   });
 

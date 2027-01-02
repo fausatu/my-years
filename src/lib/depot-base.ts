@@ -83,6 +83,11 @@ export const depotBase: Depot = {
     if (error) throw error;
     return lire(data as Ligne);
   },
+  async perso() {
+    const { data, error } = await base().from('myyears_autocollants').select('cle,nom,art').order('ordre');
+    if (error) throw error;
+    return data as { cle: string; nom: string; art: string }[];
+  },
   async supprimer(m) {
     const { error } = await base().from('myyears_moments').delete().eq('id', m.id);
     if (error) throw error;
