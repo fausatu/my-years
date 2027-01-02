@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { annee, aujourdhui, jourEnClair } from '../lib/dates';
 import { useManque } from '../lib/ecran';
+import { useForme } from './OpenCase';
 import { preparerPhoto } from '../lib/photo';
 import type { Depot, Goal, Moment, Saisie, TypeImage } from '../lib/types';
 import { Art, Autocollant, AUTOCOLLANTS, DESSINS } from './Art';
@@ -31,7 +32,6 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   // Sur un écran plus court, la photo perd un peu de hauteur et le bouton remonte.
   const d = useManque();
   const r = Math.max(0, d - 30);
-  const pts = `12,92 378,92 378,${350 - r} 12,${362 - r}`;
   const [phrase, setPhrase] = useState(avant?.phrase ?? phraseDepart ?? '');
   const [type, setType] = useState<TypeImage>(avant?.imageType ?? 'aucune');
   const [nom, setNom] = useState<string | null>(avant?.imageRef ?? null);
@@ -46,6 +46,10 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const [lecture, setLecture] = useState(false); // photo en cours de préparation
   const [erreur, setErreur] = useState('');
   const fichier = useRef<HTMLInputElement>(null);
+  // Avec une photo, le cadre prend sa forme : elle le remplit sans être coupée.
+  const [formePhoto, setFormePhoto] = useState(1);
+  const formeGardee = useForme(depot, { imageType: type, imageRef: nom });
+  const forme = photo ? formePhoto : formeGardee;
   const [planche, setPlanche] = useState(false);
   // Les deux autocollants proposés sous les tuiles, celui déjà choisi en premier.
   const [rangee, setRangee] = useState<string[]>(() => {
@@ -86,6 +90,11 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const cache = { position: 'absolute' as const, inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: 16, cursor: 'pointer' };
   const fleche = <svg width={14} height={18} viewBox="0 0 14 18" aria-hidden="true" style={{ display: 'inline-block', marginLeft: 12, verticalAlign: -3 }}><path d="M3 2L10 9 3 16" stroke="#5B2BE0" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
+  const lp = type === 'photo' ? Math.max(120, Math.min(366, (270 - r) * forme)) : 366;
+  const xp = 12 + (366 - lp) / 2;
+  const hp = Math.max(120, Math.min(270 - r, lp / forme));
+  const yp = 92 + (270 - r - hp) / 2;
+  const pts = type === 'photo' ? `${xp},${yp} ${xp + lp},${yp} ${xp + lp},${yp + hp} ${xp},${yp + hp}` : `12,92 378,92 378,${350 - r} 12,${362 - r}`;
   return (
     <form onSubmit={envoyer} data-brouillon style={{ position: 'relative', height: 844 - d }}>
       <svg viewBox="0 0 390 844" width={390} height={844} aria-hidden="true" style={{ position: 'absolute' }}>
@@ -105,7 +114,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
         ) : (
           <>
             <clipPath id="ap"><polygon points={pts} /></clipPath>
-            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={12} y={92} l={366} h={270 - r} zone={{ x: 12, y: 92, l: 366, h: 258 - r }} /></g>
+            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={type === 'photo' ? xp : 12} y={type === 'photo' ? yp : 92} l={type === 'photo' ? lp : 366} h={type === 'photo' ? hp : 270 - r} /></g>
             <polygon points={pts} fill="none" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
           </>
         )}
@@ -129,6 +138,9 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
         setLecture(true);
         try {
           const blob = await preparerPhoto(f);
+          const img = await createImageBitmap(blob);
+          setFormePhoto(img.width / img.height);
+          img.close();
           setPhoto({ blob, url: URL.createObjectURL(blob) });
           setType('photo');
           setNom(null);

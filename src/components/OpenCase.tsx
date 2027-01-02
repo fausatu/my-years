@@ -8,7 +8,7 @@ import { Art, DESSINS, usePhoto } from './Art';
 import { BoutonFermer, Chevron, ENCRE, Rayons } from './decor';
 
 /** Forme de l'image (largeur / hauteur) : en grand, le cadre la suit, sans jamais couper. */
-export function useForme(depot: Depot, m: Moment) {
+export function useForme(depot: Depot, m: Pick<Moment, 'imageType' | 'imageRef'>) {
   const url = usePhoto(depot, m.imageType === 'photo' ? m.imageRef : null);
   const [photo, setPhoto] = useState<{ url: string; r: number } | null>(null);
   if (url && photo?.url !== url) {

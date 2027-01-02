@@ -12,6 +12,8 @@ const lire = (l: Ligne): Moment => ({ id: l.id, jour: l.jour, phrase: l.phrase, 
 
 const CHAMPS_GOAL = 'id,annee,titre,rythme,discret,affiche,etapes,deja';
 
+const adresses = new Map<string, { url: Promise<string>; fin: number }>();
+
 export const depotBase: Depot = {
   async moments(a) {
     // L'API rend au plus 1000 lignes à la fois, on lit donc par paquets.
@@ -81,9 +83,14 @@ export const depotBase: Depot = {
     if (error) throw error;
     if (m.imageType === 'photo' && m.imageRef) await base().storage.from(SEAU).remove([m.imageRef]);
   },
-  async photo(ref) {
-    const { data, error } = await base().storage.from(SEAU).createSignedUrl(ref, 3600);
-    if (error) throw error;
-    return data.signedUrl;
+  photo(ref) {
+    const deja = adresses.get(ref);
+    if (deja && deja.fin > Date.now()) return deja.url;
+    const url = base().storage.from(SEAU).createSignedUrl(ref, 3600).then(({ data, error }) => {
+      if (error) { adresses.delete(ref); throw error; }
+      return data.signedUrl;
+    });
+    adresses.set(ref, { url, fin: Date.now() + 3_000_000 });
+    return url;
   },
 };

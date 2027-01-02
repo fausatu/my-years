@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MOIS, mois } from '../lib/dates';
 import { useManque } from '../lib/ecran';
+import { disposer, type Pt } from '../lib/cases';
+import { useFormes } from '../lib/formes';
 import { lignes } from '../lib/texte';
 import type { Depot, Moment } from '../lib/types';
 import { Art } from './Art';
@@ -9,13 +11,6 @@ import { Chevron, ENCRE, Etiquette, Rayons, Silhouette } from './decor';
 import PhraseSeule from './PhraseSeule';
 
 const L = 362, H = 662;
-type Pt = [number, number][];
-const TA: Pt = [[14, 14], [348, 14], [348, 338], [14, 360]];
-const TB: Pt = [[14, 376], [176, 365], [164, 608], [14, 608]];
-const TC: Pt = [[192, 364], [348, 354], [348, 608], [180, 608]];
-const SEULE: Pt = [[14, 14], [348, 14], [348, 608], [14, 608]];
-const BAS: Pt = [[14, 376], [348, 354], [348, 608], [14, 608]];
-
 export type Feuille = { mois: number; cases: Moment[]; suite: boolean; no: number; total: number; rang: number };
 
 /** Trois moments par page. Les mois sans rien sont sautés, sauf le mois en cours qui porte « À suivre ». */
@@ -84,18 +79,20 @@ function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Mom
   );
 }
 
-function ASuivre({ y0, x0 = 14, l = 334 }: { y0: number; x0?: number; l?: number }) {
-  const h = 608 - y0;
+function ASuivre({ q }: { q: Pt }) {
+  const x0 = Math.max(q[0][0], q[3][0]), y0 = Math.max(q[0][1], q[1][1]);
+  const l = Math.min(q[1][0], q[2][0]) - x0, h = Math.min(q[2][1], q[3][1]) - y0;
   const etroit = l < 200;
+  const bas = h < 200; // case basse : tout est resserré
   return (
     <g role="button" tabIndex={0} aria-label="Raconter un moment" data-suivre="1">
       <rect x={x0} y={y0} width={l} height={h} fill="#F3EEFF" stroke="#5B2BE0" strokeWidth={5} strokeDasharray="14 10" />
-      {!etroit && <Silhouette transform={`translate(-40 ${608 - 154})`} />}
-      <rect x={x0 + 26} y={y0 + 32} width={46} height={46} fill={ENCRE} />
-      <rect x={x0 + 21} y={y0 + 27} width={46} height={46} fill="#5B2BE0" stroke={ENCRE} strokeWidth={4.5} />
-      <path d={`M${x0 + 44} ${y0 + 38}V${y0 + 62}M${x0 + 32} ${y0 + 50}H${x0 + 56}`} stroke="#fff" strokeWidth={6} strokeLinecap="round" />
-      <text className="titre" x={x0 + 20} y={y0 + 112} fontSize={etroit ? 23 : 26} fill={ENCRE}>À suivre</text>
-      {(etroit ? ['Raconte', 'un moment'] : ['Raconte un moment']).map((t, i) => <text key={t} x={x0 + 20} y={y0 + 138 + i * 20} fontSize={16} fill={ENCRE}>{t}</text>)}
+      {!etroit && h > 220 && <Silhouette transform={`translate(${x0 - 54} ${y0 + h - 154})`} />}
+      <rect x={x0 + 24} y={y0 + (bas ? 19 : 32)} width={46} height={46} fill={ENCRE} />
+      <rect x={x0 + 19} y={y0 + (bas ? 14 : 27)} width={46} height={46} fill="#5B2BE0" stroke={ENCRE} strokeWidth={4.5} />
+      <path d={`M${x0 + 42} ${y0 + (bas ? 25 : 38)}v24M${x0 + 30} ${y0 + (bas ? 37 : 50)}h24`} stroke="#fff" strokeWidth={6} strokeLinecap="round" />
+      <text className="titre" x={x0 + 18} y={y0 + (bas ? 96 : 112)} fontSize={l < 150 ? 20 : etroit ? 23 : 26} fill={ENCRE}>À suivre</text>
+      {(etroit ? ['Raconte', 'un moment'] : ['Raconte un moment']).map((t, i) => <text key={t} x={x0 + 18} y={y0 + (bas ? 120 : 138) + i * 20} fontSize={l < 150 ? 14 : 16} fill={ENCRE}>{t}</text>)}
     </g>
   );
 }
@@ -103,7 +100,9 @@ function ASuivre({ y0, x0 = 14, l = 334 }: { y0: number; x0?: number; l?: number
 function Page({ depot, f, j, neuve }: { depot: Depot; f: Feuille; j: number; neuve: string | null }) {
   const nom = `${MOIS[f.mois]}, page ${f.no}${f.total > 1 && !f.cases.length ? '' : f.total > 1 ? ` sur ${f.total}` : ''}`;
   const n = f.cases.length;
-  const formes = n === 3 || (f.suite && n) ? [TA, TB, TC] : n === 2 ? [TA, BAS] : [SEULE];
+  const photos = useFormes(depot, f.cases);
+  // « À suivre » est une case comme les autres, qui s'adapte à la place qui reste.
+  const formes = f.suite && n ? disposer([...photos, null]) : disposer(photos);
   const coin = !f.suite;
   return (
     <svg viewBox={`0 0 ${L} ${H}`} width={L} height={H} role="group" aria-label={nom}>
@@ -118,11 +117,10 @@ function Page({ depot, f, j, neuve }: { depot: Depot; f: Feuille; j: number; neu
         <>
           <text className="titre" x={20} y={76} fontSize={MOIS[f.mois].length > 7 ? 40 : 48} fill={ENCRE}>{MOIS[f.mois]}</text>
           <text x={22} y={106} fontSize={17} fill="#5A5273">{f.total > 1 ? 'La suite' : 'Un nouveau chapitre'}</text>
-          <ASuivre y0={128} />
+          <ASuivre q={[[14, 128], [348, 128], [348, 608], [14, 608]]} />
         </>
       )}
-      {f.suite && n === 1 && <ASuivre y0={378} />}
-      {f.suite && n === 2 && <ASuivre y0={360} x0={184} l={164} />}
+      {f.suite && n > 0 && n < 3 && <ASuivre q={formes[n]} />}
       <text x={181} y={646} textAnchor="middle" fontSize={15} fill="#5A5273">{nom}</text>
       {coin && <path d={`M${L} ${H - 44}L${L - 44} ${H}V${H - 44}Z`} fill="#E4DBFF" stroke={ENCRE} strokeWidth={4} strokeLinejoin="round" />}
       <rect x={5} y={5} width={26} height={H - 10} fill={`url(#pli${j})`} pointerEvents="none" />
