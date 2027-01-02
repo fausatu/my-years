@@ -59,21 +59,34 @@ type Props = {
   apercu?: string | null; // photo choisie, pas encore enregistrée
   /** Partie de la case où l'image tient entière, sans les bords en biais ni la phrase. */
   zone?: { x: number; y: number; l: number; h: number };
+  /** Dans le livre, un fond de couleur à points remplace les rayons violets. */
+  fond?: [string, string];
 };
 
-export function Art({ depot, type, nom, x, y, l, h, apercu, zone }: Props) {
+export function Art({ depot, type, nom, x, y, l, h, apercu, zone, fond }: Props) {
   const suffixe = useId().replace(/[^a-zA-Z0-9]/g, '');
   const url = usePhoto(depot, type === 'photo' && !apercu ? nom : null);
+  const pois = fond && (
+    <>
+      <pattern id={`pois${suffixe}`} width={13} height={26} patternUnits="userSpaceOnUse">
+        <circle cx={3} cy={6} r={2.6} fill={fond[1]} /><circle cx={9.5} cy={19} r={2.6} fill={fond[1]} />
+      </pattern>
+      <rect x={x} y={y} width={l} height={h} fill={fond[0]} />
+      <rect x={x} y={y} width={l} height={h} fill={`url(#pois${suffixe})`} />
+    </>
+  );
   if (type === 'photo') {
     // Une photo est toujours entière et centrée, avec les rayons violets autour.
     const src = apercu ?? url;
     const z = zone ?? { x, y, l, h };
     return (
       <g>
-        <svg x={x} y={y} width={l} height={h} viewBox={`0 0 ${l} ${h}`} overflow="hidden">
-          <rect width={l} height={h} fill="#5B2BE0" />
-          {rayons(l / 2, h / 2)}
-        </svg>
+        {pois || (
+          <svg x={x} y={y} width={l} height={h} viewBox={`0 0 ${l} ${h}`} overflow="hidden">
+            <rect width={l} height={h} fill="#5B2BE0" />
+            {rayons(l / 2, h / 2)}
+          </svg>
+        )}
         {src && <image href={src} x={z.x} y={z.y} width={z.l} height={z.h} preserveAspectRatio="xMidYMid meet" />}
       </g>
     );
@@ -86,10 +99,12 @@ export function Art({ depot, type, nom, x, y, l, h, apercu, zone }: Props) {
     const k = Math.min(z.l / vl, z.h / vh);
     return (
       <g>
-        <svg x={x} y={y} width={l} height={h} viewBox={`0 0 ${l} ${h}`} overflow="hidden">
-          <rect width={l} height={h} fill="#5B2BE0" />
-          {rayons(l / 2, h / 2)}
-        </svg>
+        {pois || (
+          <svg x={x} y={y} width={l} height={h} viewBox={`0 0 ${l} ${h}`} overflow="hidden">
+            <rect width={l} height={h} fill="#5B2BE0" />
+            {rayons(l / 2, h / 2)}
+          </svg>
+        )}
         <svg x={z.x + (z.l - vl * k) / 2} y={z.y + (z.h - vh * k) / 2} width={vl * k} height={vh * k} viewBox={dessin.vue.join(' ')} overflow="hidden"
           dangerouslySetInnerHTML={{ __html: renommer(dessin.art, suffixe) }} />
       </g>
@@ -99,10 +114,12 @@ export function Art({ depot, type, nom, x, y, l, h, apercu, zone }: Props) {
   // Avec une longue phrase en bas, il remonte dans la place qui reste.
   const hauteur = zone && zone.h < h * 0.75 ? (136 * h) / zone.h : 136;
   return (
-    <svg x={x} y={y} width={l} height={h} viewBox={`-70 -68 140 ${hauteur}`} preserveAspectRatio="xMidYMid meet" overflow="hidden">
-      <rect x={-500} y={-500} width={1000} height={1000} fill="#5B2BE0" />
-      {rayons(0, 0)}
-      <Autocollant nom={nom} transform="rotate(-4)" />
-    </svg>
+    <g>
+      {pois}
+      <svg x={x} y={y} width={l} height={h} viewBox={`-70 -68 140 ${hauteur}`} preserveAspectRatio="xMidYMid meet" overflow="hidden">
+        {!fond && <><rect x={-500} y={-500} width={1000} height={1000} fill="#5B2BE0" />{rayons(0, 0)}</>}
+        <Autocollant nom={nom} transform="rotate(-4)" />
+      </svg>
+    </g>
   );
 }

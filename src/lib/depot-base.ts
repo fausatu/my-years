@@ -1,14 +1,14 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { CLE_PUBLIQUE, URL_BASE } from './config';
 import { annee } from './dates';
-import type { Depot, Goal, Moment, TypeImage } from './types';
+import type { Couleur, Depot, Forme, Goal, Moment, TypeImage } from './types';
 
 let client: SupabaseClient | null = null;
 export const base = () => (client ??= createClient(URL_BASE, CLE_PUBLIQUE, { auth: { storageKey: 'my-years-session' } }));
 
 const SEAU = 'my-years';
-type Ligne = { id: string; jour: string; phrase: string; image_type: TypeImage; image_ref: string | null; goal_id: string | null; cree_le: string };
-const lire = (l: Ligne): Moment => ({ id: l.id, jour: l.jour, phrase: l.phrase, imageType: l.image_type, imageRef: l.image_ref, goalId: l.goal_id, creeLe: l.cree_le });
+type Ligne = { id: string; jour: string; phrase: string; image_type: TypeImage; image_ref: string | null; goal_id: string | null; cree_le: string; forme: Forme | null; couleur: Couleur | null };
+const lire = (l: Ligne): Moment => ({ id: l.id, jour: l.jour, phrase: l.phrase, imageType: l.image_type, imageRef: l.image_ref, goalId: l.goal_id, creeLe: l.cree_le, forme: l.forme ?? null, couleur: l.couleur ?? null });
 
 const CHAMPS_GOAL = 'id,annee,titre,rythme,discret,affiche,etapes,deja';
 
@@ -76,6 +76,11 @@ export const depotBase: Depot = {
       throw error;
     }
     if (avant?.imageType === 'photo' && avant.imageRef && avant.imageRef !== imageRef) await base().storage.from(SEAU).remove([avant.imageRef]);
+    return lire(data as Ligne);
+  },
+  async habiller(m, forme, couleur) {
+    const { data, error } = await base().from('myyears_moments').update({ forme, couleur }).eq('id', m.id).select().single();
+    if (error) throw error;
     return lire(data as Ligne);
   },
   async supprimer(m) {

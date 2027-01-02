@@ -7,12 +7,14 @@ import { depotEssai } from '../lib/depot-essai';
 import { Manque, useManque } from '../lib/ecran';
 import { surveiller } from '../lib/maj';
 import type { Depot, Goal, Moment, Saisie, SaisieGoal, Annee as Infos } from '../lib/types';
+import { styles } from '../lib/etiquette';
 import * as verrou from '../lib/verrou';
 import AddCase from './AddCase';
 import Book, { feuilles } from './Book';
 import { ENCRE } from './decor';
 import DetailGoal from './goals/DetailGoal';
 import FormGoal from './goals/FormGoal';
+import MaPhrase from './MaPhrase';
 import Mur from './goals/Mur';
 import MesAnnees from './MesAnnees';
 import Fin from './fin/Fin';
@@ -91,7 +93,7 @@ export default function App() {
 // « retour » garde le goal d'où l'on vient, pour y revenir après avoir ajouté ou regardé une case.
 type Vue =
   | { ecran: 'livre' } | { ecran: 'ajout'; goal?: string; phrase?: string }
-  | { ecran: 'case'; id: string; retour?: string } | { ecran: 'modif'; id: string; retour?: string }
+  | { ecran: 'case'; id: string; retour?: string } | { ecran: 'modif'; id: string; retour?: string } | { ecran: 'phrase'; id: string; retour?: string }
   | { ecran: 'goals' } | { ecran: 'goal'; id: string } | { ecran: 'goalForm'; id?: string }
   | { ecran: 'annees' } | { ecran: 'fin' } | { ecran: 'rappel' };
 
@@ -180,13 +182,22 @@ function Annee() {
 
   if (vue.ecran === 'rappel') return <Rappel onFermer={() => setVue({ ecran: 'annees' })} />;
 
-  const choisi = vue.ecran === 'case' || vue.ecran === 'modif' ? moments.find((m) => m.id === vue.id) : undefined;
+  const choisi = vue.ecran === 'case' || vue.ecran === 'modif' || vue.ecran === 'phrase' ? moments.find((m) => m.id === vue.id) : undefined;
   if (vue.ecran === 'ajout') {
     const depuis = vue.goal;
     return <AddCase depot={depot} goals={goals} annee={an} goalDepart={depuis} phraseDepart={vue.phrase}
       onFermer={depuis ? () => setVue({ ecran: 'goal', id: depuis }) : versLivre} onEnregistrer={(s) => enregistrer(s)} />;
   }
   if (vue.ecran === 'modif' && choisi) return <AddCase depot={depot} goals={goals} annee={an} avant={choisi} onFermer={() => setVue({ ecran: 'case', id: choisi.id, retour: vue.retour })} onEnregistrer={(s) => enregistrer(s, choisi)} />;
+  if (vue.ecran === 'phrase' && choisi) {
+    const revenir = () => setVue({ ecran: 'case', id: choisi.id, retour: vue.retour });
+    return <MaPhrase depot={depot} moment={choisi} style={styles(tri).get(choisi.id)!} onFermer={revenir}
+      onGarder={async (forme, couleur) => {
+        const m = await depot.habiller(choisi, forme, couleur);
+        setMoments(moments.map((x) => (x.id === m.id ? m : x)));
+        revenir();
+      }} />;
+  }
   if (vue.ecran === 'case' && choisi) {
     const retour = vue.retour;
     const liste = retour ? tri.filter((m) => m.goalId === retour) : tri;
@@ -196,7 +207,8 @@ function Annee() {
       else { versPage(choisi, moments); versLivre(); }
     };
     return (
-      <OpenCase key={choisi.id} depot={depot} moment={choisi} avant={liste[k - 1]} apres={liste[k + 1]}
+      <OpenCase key={choisi.id} depot={depot} moment={choisi} style={styles(tri).get(choisi.id)!}
+        onPhrase={() => setVue({ ecran: 'phrase', id: choisi.id, retour })} avant={liste[k - 1]} apres={liste[k + 1]}
         onVoir={(id) => { const m = tri.find((x) => x.id === id)!; versPage(m, moments); setVue({ ecran: 'case', id, retour }); }}
         onFermer={fermer}
         onModifier={() => setVue({ ecran: 'modif', id: choisi.id, retour })}

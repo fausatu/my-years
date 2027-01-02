@@ -3,8 +3,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { MOIS, mois } from '../lib/dates';
 import { useManque } from '../lib/ecran';
 import { disposer, type Pt } from '../lib/cases';
+import { mesurer, styles, type Style } from '../lib/etiquette';
+import TexteCase from './Etiquette';
 import { useFormes } from '../lib/formes';
-import { lignes } from '../lib/texte';
 import type { Depot, Moment } from '../lib/types';
 import { Art } from './Art';
 import { Chevron, ENCRE, Etiquette, Rayons, Silhouette } from './decor';
@@ -47,21 +48,17 @@ const zonePhoto = (q: Pt, cartouche: number) => {
 };
 const points = (q: Pt) => q.map((p) => p.join(',')).join(' ');
 
-/** La phrase d'une case, toujours en entier : plus petite si elle est longue. */
-function legende(moment: Moment, q: Pt) {
+/** La place de la phrase en bas d'une case. */
+function legende(moment: Moment, q: Pt, style: Style) {
   if (moment.imageType === 'aucune') return null;
-  const large = Math.min(q[2][0] - q[3][0], boite(q).l) - 40;
-  let corps = 15, t = lignes(moment.phrase, large, `600 ${corps}px Lexend`, 40);
-  while (corps > 12 && t.lignes.length > 3) { corps -= 1; t = lignes(moment.phrase, large, `600 ${corps}px Lexend`, 40); }
-  const pas = corps + 3;
-  return { ...t, corps, pas, h: 12 + t.lignes.length * pas };
+  return mesurer(moment.phrase, style.forme, Math.min(q[2][0] - q[3][0], boite(q).l) - 20);
 }
 
-function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Moment; q: Pt; id: string; rang: number; neuve: boolean }) {
+function Case({ depot, moment, q, id, rang, neuve, style }: { depot: Depot; moment: Moment; q: Pt; id: string; rang: number; neuve: boolean; style: Style }) {
   const b = boite(q);
   const sans = moment.imageType === 'aucune';
   const basGauche = q[3], basDroit = q[2];
-  const cartouche = legende(moment, q);
+  const cartouche = legende(moment, q, style);
   const hc = cartouche?.h ?? 0;
   return (
     <g role="button" tabIndex={0} aria-label={`Revoir le moment, ${moment.phrase}`} data-moment={moment.id}>
@@ -70,20 +67,10 @@ function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Mom
       <g clipPath={`url(#${id})`}>
         {sans
           ? <PhraseSeule phrase={moment.phrase} b={b} decor={rang % 3} />
-          : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} zone={zonePhoto(q, hc)} />}
+          : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} zone={zonePhoto(q, hc)} fond={style.fond} />}
       </g>
       <polygon points={points(q)} fill="transparent" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
-      {cartouche && (() => {
-        const w = cartouche.largeur + 24;
-        const x = basGauche[0] + 10;
-        const y = Math.min(basGauche[1], basDroit[1]) - hc - 10;
-        return (
-          <g>
-            <rect x={x} y={y} width={w} height={hc} fill="#FFE600" stroke={ENCRE} strokeWidth={4} />
-            {cartouche.lignes.map((t, i) => <text key={i} x={x + w / 2} y={y + 5.5 + cartouche.corps + i * cartouche.pas} textAnchor="middle" fontSize={cartouche.corps} fill={ENCRE}>{t}</text>)}
-          </g>
-        );
-      })()}
+      {cartouche && <TexteCase m={cartouche} style={style} x={(basGauche[0] + basDroit[0] - cartouche.l) / 2 - 2} y={Math.min(basGauche[1], basDroit[1]) - hc - 9} />}
     </g>
   );
 }
@@ -106,12 +93,12 @@ function ASuivre({ q }: { q: Pt }) {
   );
 }
 
-function Page({ depot, f, j, neuve }: { depot: Depot; f: Feuille; j: number; neuve: string | null }) {
+function Page({ depot, f, j, neuve, habits }: { depot: Depot; f: Feuille; j: number; neuve: string | null; habits: Map<string, Style> }) {
   const nom = `${MOIS[f.mois]}, page ${f.no}${f.total > 1 && !f.cases.length ? '' : f.total > 1 ? ` sur ${f.total}` : ''}`;
   const n = f.cases.length;
   const photos = useFormes(depot, f.cases);
   // « À suivre » est une case comme les autres, qui s'adapte à la place qui reste.
-  const place = (i: number, q: Pt) => (f.cases[i] ? legende(f.cases[i], q)?.h ?? 0 : 0);
+  const place = (i: number, q: Pt) => (f.cases[i] ? legende(f.cases[i], q, habits.get(f.cases[i].id)!)?.h ?? 0 : 0);
   const formes = f.suite && n ? disposer([...photos, null], place) : disposer(photos, place);
   const coin = !f.suite;
   return (
@@ -122,7 +109,7 @@ function Page({ depot, f, j, neuve }: { depot: Depot; f: Feuille; j: number; neu
       {coin
         ? <path d={`M2.500 2.500H${L - 2.5}V${H - 46}L${L - 46} ${H - 2.5}H2.500Z`} fill="#fff" stroke={ENCRE} strokeWidth={5} strokeLinejoin="round" />
         : <rect x={2.5} y={2.5} width={L - 5} height={H - 5} fill="#fff" stroke={ENCRE} strokeWidth={5} />}
-      {f.cases.map((m, i) => <Case key={m.id} depot={depot} moment={m} q={formes[i]} id={`q${j}-${i}`} rang={f.rang + i} neuve={m.id === neuve} />)}
+      {f.cases.map((m, i) => <Case key={m.id} depot={depot} moment={m} q={formes[i]} id={`q${j}-${i}`} rang={f.rang + i} neuve={m.id === neuve} style={habits.get(m.id)!} />)}
       {f.suite && n === 0 && (
         <>
           <text className="titre" x={20} y={76} fontSize={MOIS[f.mois].length > 7 ? 40 : 48} fill={ENCRE}>{MOIS[f.mois]}</text>
@@ -151,6 +138,7 @@ type Props = {
 
 export default function Book({ depot, annee, pages, page, onPage, onAjouter, onOuvrir, neuve }: Props) {
   const N = pages.length;
+  const habits = useMemo(() => styles(pages.flatMap((p) => p.cases)), [pages]);
   const d = useManque();
   const k = (H - d) / H; // le livre rétrécit un peu sur un écran plus court
   const el = useRef<(HTMLDivElement | null)[]>([]);
@@ -302,7 +290,7 @@ export default function Book({ depot, annee, pages, page, onPage, onAjouter, onO
         {pages.map((f, j) => (
           <div key={j} ref={(e) => { el.current[j] = e; }} inert={j !== i}
             style={{ position: 'absolute', inset: 0, zIndex: N - j, transformOrigin: '0 50%', backfaceVisibility: 'hidden', willChange: Math.abs(j - i) <= 1 ? 'transform' : undefined }}>
-            <Page depot={depot} f={f} j={j} neuve={neuve} />
+            <Page depot={depot} f={f} j={j} neuve={neuve} habits={habits} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(21,10,53,.1), rgba(21,10,53,.55))', opacity: 0, pointerEvents: 'none' }} />
           </div>
         ))}

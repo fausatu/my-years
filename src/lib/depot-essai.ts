@@ -51,9 +51,14 @@ export const depotEssai: Depot = {
       imageRef = crypto.randomUUID();
       await faire('photos', 'readwrite', (s) => s.put(photo, imageRef!));
     }
-    const moment: Moment = { ...saisie, imageRef, id: avant?.id ?? crypto.randomUUID(), creeLe: avant?.creeLe ?? new Date().toISOString() };
+    const moment: Moment = { ...saisie, imageRef, id: avant?.id ?? crypto.randomUUID(), creeLe: avant?.creeLe ?? new Date().toISOString(), forme: avant?.forme ?? null, couleur: avant?.couleur ?? null };
     await faire('moments', 'readwrite', (s) => s.put(moment));
     if (avant?.imageType === 'photo' && avant.imageRef && avant.imageRef !== imageRef) await faire('photos', 'readwrite', (s) => s.delete(avant.imageRef!));
+    return moment;
+  },
+  async habiller(m, forme, couleur) {
+    const moment: Moment = { ...m, forme, couleur };
+    await faire('moments', 'readwrite', (s) => s.put(moment));
     return moment;
   },
   async supprimer(m) {

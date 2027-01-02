@@ -1,5 +1,8 @@
 export type TypeImage = 'aucune' | 'photo' | 'dessin' | 'autocollant';
 
+export type Forme = 'bulle' | 'eclat' | 'bandeau';
+export type Couleur = 'blanc' | 'jaune' | 'rose' | 'bleu' | 'violet';
+
 export type Moment = {
   id: string;
   jour: string; // AAAA-MM-JJ
@@ -8,6 +11,8 @@ export type Moment = {
   imageRef: string | null; // nom du dessin, de l'autocollant, ou chemin de la photo
   goalId: string | null;
   creeLe: string;
+  forme: Forme | null; // forme et couleur du texte, vides pour « Surprise »
+  couleur: Couleur | null;
 };
 
 export type Rythme = 'une_fois' | 'plusieurs_fois' | 'regulierement';
@@ -42,6 +47,7 @@ export interface Depot {
   goals(annee: number): Promise<Goal[]>;
   enregistrer(saisie: Saisie, avant?: Moment): Promise<Moment>;
   supprimer(moment: Moment): Promise<void>;
+  habiller(moment: Moment, forme: Forme | null, couleur: Couleur | null): Promise<Moment>;
   enregistrerGoal(goal: SaisieGoal, avant?: Goal): Promise<Goal>;
   /** « Je n'en ai plus envie » : le goal quitte le mur, ses cases restent dans le livre. */
   retirerGoal(goal: Goal): Promise<void>;

@@ -139,3 +139,8 @@ begin
 end $$;
 revoke execute on function prive.myyears_lance_rappel(text) from public;
 select cron.schedule('myyears-rappel', '5 * * * *', $$select prive.myyears_lance_rappel('https://<projet>.supabase.co/functions/v1/myyears-rappel')$$);
+
+-- Forme et couleur du texte d'une case, vides pour « Surprise ».
+alter table public.myyears_moments
+  add column forme text check (forme in ('bulle','eclat','bandeau')),
+  add column couleur text check (couleur in ('blanc','jaune','rose','bleu','violet'));

@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { jourEnClair } from '../lib/dates';
 import { useManque } from '../lib/ecran';
 import { lignes } from '../lib/texte';
+import { mesurer, type Style } from '../lib/etiquette';
 import type { Depot, Moment } from '../lib/types';
 import { Art, dessinDe, usePhoto } from './Art';
 import { BoutonFermer, Chevron, ENCRE, Rayons } from './decor';
+import Etiquette from './Etiquette';
 
 /** Forme de l'image (largeur / hauteur) : en grand, le cadre la suit, sans jamais couper. */
 export function useForme(depot: Depot, m: Pick<Moment, 'imageType' | 'imageRef'>) {
@@ -24,16 +26,19 @@ export function useForme(depot: Depot, m: Pick<Moment, 'imageType' | 'imageRef'>
 
 type Props = {
   depot: Depot; moment: Moment; avant?: Moment; apres?: Moment;
+  style: Style; onPhrase: () => void;
   onVoir: (id: string) => void; onFermer: () => void; onModifier: () => void; onSupprimer: () => Promise<void>;
 };
 
-export default function OpenCase({ depot, moment, avant, apres, onVoir, onFermer, onModifier, onSupprimer }: Props) {
+export default function OpenCase({ depot, moment, avant, apres, style, onPhrase, onVoir, onFermer, onModifier, onSupprimer }: Props) {
   const d = useManque();
   const [sur, setSur] = useState(false);
   const [erreur, setErreur] = useState('');
   const forme = useForme(depot, moment);
   const image = moment.imageType !== 'aucune';
-  const l = Math.min(366, (350 - d) * forme);
+  // La phrase d'une case avec image garde sa forme ; l'image prend la place qui reste.
+  const etiquette = image ? mesurer(moment.phrase, style.forme, 350, true) : null;
+  const l = Math.min(366, Math.max(120, Math.min(350 - d, 498 - d - (etiquette?.h ?? 0))) * forme);
   const h = l / forme;
   const x = (390 - l) / 2;
   const texte = lignes(moment.phrase, 316, "400 22px 'Dela Gothic One'", image ? 4 : 9);
@@ -62,9 +67,17 @@ export default function OpenCase({ depot, moment, avant, apres, onVoir, onFermer
             <rect x={x} y={92} width={l} height={h} fill="none" stroke={ENCRE} strokeWidth={5.5} />
           </>
         )}
-        <rect x={32} y={yTexte + 6} width={338} height={hTexte} fill={ENCRE} />
-        <rect x={26} y={yTexte} width={338} height={hTexte} fill="#FFE600" stroke={ENCRE} strokeWidth={4.5} />
-        {texte.lignes.map((t, k) => <text key={k} className="titre" x={40} y={yTexte + 37 + k * 30} fontSize={22} fill={ENCRE}>{t}</text>)}
+        {etiquette ? (
+          <g role="button" tabIndex={0} aria-label="Changer la forme du texte" onClick={onPhrase} onKeyDown={(e) => { if (e.key === 'Enter') onPhrase(); }} style={{ cursor: 'pointer' }}>
+            <Etiquette m={etiquette} style={style} x={195 - etiquette.l / 2} y={yTexte} />
+          </g>
+        ) : (
+          <>
+            <rect x={32} y={yTexte + 6} width={338} height={hTexte} fill={ENCRE} />
+            <rect x={26} y={yTexte} width={338} height={hTexte} fill="#FFE600" stroke={ENCRE} strokeWidth={4.5} />
+            {texte.lignes.map((t, k) => <text key={k} className="titre" x={40} y={yTexte + 37 + k * 30} fontSize={22} fill={ENCRE}>{t}</text>)}
+          </>
+        )}
       </svg>
       <h1 className="abs" style={{ left: 12, top: 24, width: 216, height: 50, margin: 0, background: '#fff', border: `4.5px solid ${ENCRE}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}>{jourEnClair(moment.jour)}</h1>
       <BoutonFermer label="Fermer" onClick={onFermer} />
