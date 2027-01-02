@@ -6,7 +6,7 @@ import film from '../art/film';
 import mer from '../art/mer';
 import { POSES } from '../art/poses';
 import { dessinDeGoal } from './goals/art';
-import type { Depot, TypeImage } from '../lib/types';
+import type { Colle, Depot, TypeImage } from '../lib/types';
 
 type Boite = [number, number, number, number];
 export const DESSINS: Record<string, { nom: string; art: string; cadre: Boite; entier: Boite }> = {
@@ -51,6 +51,20 @@ export function Autocollant({ nom, transform }: { nom: string | null; transform?
   return <g transform={transform} dangerouslySetInnerHTML={{ __html: a.art }} />;
 }
 
+/** La forme (largeur / hauteur) d'une image, une fois chargée. */
+function useRatio(src: string | null) {
+  const [r, setR] = useState<{ src: string; v: number } | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    let vivant = true;
+    const i = new Image();
+    i.onload = () => { if (vivant) setR({ src, v: i.naturalWidth / i.naturalHeight }); };
+    i.src = src;
+    return () => { vivant = false; };
+  }, [src]);
+  return r && r.src === src ? r.v : null;
+}
+
 type Props = {
   depot: Depot;
   type: TypeImage;
@@ -63,11 +77,14 @@ type Props = {
   fond?: [string, string];
   /** Le dessin ou l'autocollant remplit la case, d'un bord à l'autre. */
   plein?: boolean;
+  /** Autocollants collés sur la photo. */
+  colles?: Colle[];
 };
 
-export function Art({ depot, type, nom, x, y, l, h, apercu, zone, fond, plein }: Props) {
+export function Art({ depot, type, nom, x, y, l, h, apercu, zone, fond, plein, colles }: Props) {
   const suffixe = useId().replace(/[^a-zA-Z0-9]/g, '');
   const url = usePhoto(depot, type === 'photo' && !apercu ? nom : null);
+  const ratio = useRatio(type === 'photo' && colles?.length ? apercu ?? url : null);
   const pois = fond && (
     <>
       <pattern id={`pois${suffixe}`} width={13} height={26} patternUnits="userSpaceOnUse">
@@ -90,6 +107,15 @@ export function Art({ depot, type, nom, x, y, l, h, apercu, zone, fond, plein }:
           </svg>
         )}
         {src && <image href={src} x={z.x} y={z.y} width={z.l} height={z.h} preserveAspectRatio="xMidYMid meet" />}
+        {src && ratio && colles?.map((c, i) => {
+          // Même place sur la photo, quelle que soit la taille de la case.
+          const pl = Math.min(z.l, z.h * ratio), ph = pl / ratio;
+          return (
+            <g key={i} transform={`translate(${z.x + (z.l - pl) / 2 + c.x * pl} ${z.y + (z.h - ph) / 2 + c.y * ph}) rotate(${c.a})`}>
+              <Autocollant nom={c.nom} transform={`scale(${(c.t * pl) / 92})`} />
+            </g>
+          );
+        })}
       </g>
     );
   }

@@ -77,8 +77,8 @@ function Case({ depot, moment, q, id, rang, neuve, style }: { depot: Depot; mome
         {sans
           ? <PhraseSeule phrase={moment.phrase} b={b} decor={rang % 3} />
           : pleine(moment)
-            ? <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} plein />
-            : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} zone={zonePhoto(q, hc)} fond={style.fond} />}
+            ? <Art depot={depot} type={moment.imageType} nom={moment.imageRef} colles={moment.colles} {...b} plein />
+            : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} colles={moment.colles} {...b} zone={zonePhoto(q, hc)} fond={style.fond} />}
       </g>
       <polygon points={points(q)} fill="transparent" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
     </g>

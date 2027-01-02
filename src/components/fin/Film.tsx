@@ -60,7 +60,7 @@ const etoile = (cx: number, cy: number, r: number) =>
 /** Une image d'un moment dans un rectangle, ou sa phrase quand il n'y a pas d'image. */
 function Image({ depot, m, x, y, l, h, rang }: { depot: Depot; m: Moment; x: number; y: number; l: number; h: number; rang: number }) {
   if (m.imageType === 'aucune') return <PhraseSeule phrase={m.phrase} b={{ x, y, l, h }} decor={rang % 3} />;
-  return <Art depot={depot} type={m.imageType} nom={m.imageRef} x={x} y={y} l={l} h={h} />;
+  return <Art depot={depot} type={m.imageType} nom={m.imageRef} colles={m.colles} x={x} y={y} l={l} h={h} />;
 }
 
 /** Un moment en grand : le cadre prend la forme de l'image, rien n'est coupé. */
@@ -165,7 +165,7 @@ export default function Film({ depot, annee, moments, goals, motScelle, onFini }
                   return (
                     <g key={m.id}>
                       <clipPath id={`fp${i}`}><rect x={x} y={y} width={l} height={h} /></clipPath>
-                      <g clipPath={`url(#fp${i})`}><Art depot={depot} type={m.imageType === 'aucune' ? 'autocollant' : m.imageType} nom={m.imageType === 'aucune' ? 'etoile' : m.imageRef} x={x} y={y} l={l} h={h} /></g>
+                      <g clipPath={`url(#fp${i})`}><Art depot={depot} type={m.imageType === 'aucune' ? 'autocollant' : m.imageType} nom={m.imageType === 'aucune' ? 'etoile' : m.imageRef} colles={m.colles} x={x} y={y} l={l} h={h} /></g>
                       <rect x={x} y={y} width={l} height={h} fill="none" stroke={ENCRE} strokeWidth={5} />
                     </g>
                   );

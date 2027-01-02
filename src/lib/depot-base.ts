@@ -1,14 +1,14 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { CLE_PUBLIQUE, URL_BASE } from './config';
 import { annee } from './dates';
-import type { Couleur, Depot, Forme, Goal, Moment, TypeImage } from './types';
+import type { Colle, Couleur, Depot, Forme, Goal, Moment, TypeImage } from './types';
 
 let client: SupabaseClient | null = null;
 export const base = () => (client ??= createClient(URL_BASE, CLE_PUBLIQUE, { auth: { storageKey: 'my-years-session' } }));
 
 const SEAU = 'my-years';
-type Ligne = { id: string; jour: string; phrase: string; image_type: TypeImage; image_ref: string | null; goal_id: string | null; cree_le: string; forme: Forme | null; couleur: Couleur | null };
-const lire = (l: Ligne): Moment => ({ id: l.id, jour: l.jour, phrase: l.phrase, imageType: l.image_type, imageRef: l.image_ref, goalId: l.goal_id, creeLe: l.cree_le, forme: l.forme ?? null, couleur: l.couleur ?? null });
+type Ligne = { id: string; jour: string; phrase: string; image_type: TypeImage; image_ref: string | null; goal_id: string | null; cree_le: string; forme: Forme | null; couleur: Couleur | null; colles: Colle[] | null };
+const lire = (l: Ligne): Moment => ({ id: l.id, jour: l.jour, phrase: l.phrase, imageType: l.image_type, imageRef: l.image_ref, goalId: l.goal_id, creeLe: l.cree_le, forme: l.forme ?? null, couleur: l.couleur ?? null, colles: l.colles ?? [] });
 
 const CHAMPS_GOAL = 'id,annee,titre,rythme,discret,affiche,etapes,deja';
 
@@ -66,7 +66,7 @@ export const depotBase: Depot = {
       const { error } = await base().storage.from(SEAU).upload(imageRef, photo, { contentType: 'image/jpeg' });
       if (error) throw error;
     }
-    const ligne = { jour: saisie.jour, phrase: saisie.phrase, image_type: saisie.imageType, image_ref: imageRef, goal_id: saisie.goalId };
+    const ligne = { jour: saisie.jour, phrase: saisie.phrase, image_type: saisie.imageType, image_ref: imageRef, goal_id: saisie.goalId, colles: saisie.colles.length ? saisie.colles : null };
     const q = avant
       ? base().from('myyears_moments').update(ligne).eq('id', avant.id)
       : base().from('myyears_moments').insert(ligne);

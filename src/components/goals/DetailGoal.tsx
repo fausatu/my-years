@@ -31,7 +31,7 @@ function Vignette({ depot, m, rang, onOuvrir }: { depot: Depot; m: Moment; rang:
       <svg viewBox="0 0 114 112" width={114} height={112} aria-hidden="true">
         {m.imageType === 'aucune'
           ? <PhraseSeule phrase={m.phrase} b={{ x: 0, y: 0, l: 114, h: 112 }} decor={rang % 3} />
-          : <Art depot={depot} type={m.imageType} nom={m.imageRef} x={0} y={0} l={114} h={112} />}
+          : <Art depot={depot} type={m.imageType} nom={m.imageRef} colles={m.colles} x={0} y={0} l={114} h={112} />}
         <rect width={114} height={112} fill="none" stroke={ENCRE} strokeWidth={9} />
       </svg>
       {m.imageType !== 'aucune' && <span style={{ display: 'block', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.phrase}</span>}

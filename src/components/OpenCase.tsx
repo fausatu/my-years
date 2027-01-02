@@ -63,7 +63,7 @@ export default function OpenCase({ depot, moment, avant, apres, style, onPhrase,
         {image && (
           <>
             <rect x={x} y={92} width={l} height={h} fill="#fff" />
-            <Art depot={depot} type={moment.imageType} nom={moment.imageRef} x={x} y={92} l={l} h={h} />
+            <Art depot={depot} type={moment.imageType} nom={moment.imageRef} colles={moment.colles} x={x} y={92} l={l} h={h} />
             <rect x={x} y={92} width={l} height={h} fill="none" stroke={ENCRE} strokeWidth={5.5} />
           </>
         )}

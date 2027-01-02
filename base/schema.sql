@@ -144,3 +144,6 @@ select cron.schedule('myyears-rappel', '5 * * * *', $$select prive.myyears_lance
 alter table public.myyears_moments
   add column forme text check (forme in ('bulle','eclat','bandeau')),
   add column couleur text check (couleur in ('blanc','jaune','rose','bleu','violet'));
+
+-- Autocollants collés sur la photo d'un moment.
+alter table public.myyears_moments add column colles jsonb;

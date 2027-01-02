@@ -5,8 +5,9 @@ import { useManque } from '../lib/ecran';
 import { useForme } from './OpenCase';
 import { preparerPhoto } from '../lib/photo';
 import type { Depot, Goal, Moment, Saisie, TypeImage } from '../lib/types';
-import { Art, Autocollant, AUTOCOLLANTS, dessinDe, DESSINS } from './Art';
+import { Art, Autocollant, AUTOCOLLANTS, dessinDe, DESSINS, usePhoto } from './Art';
 import Autocollants from './Autocollants';
+import Coller from './Coller';
 import { ArtGoal, cleAffiche } from './goals/art';
 import Planche from './Planche';
 import { BoutonFermer, ENCRE, Rayons, Silhouette } from './decor';
@@ -53,6 +54,10 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const formeGardee = useForme(depot, { imageType: type, imageRef: nom });
   const forme = photo ? formePhoto : formeGardee;
   const [planche, setPlanche] = useState(false);
+  const [colles, setColles] = useState(avant?.colles ?? []);
+  const [coller, setColler] = useState(false);
+  const gardee = usePhoto(depot, type === 'photo' && !photo ? nom : null);
+  const urlPhoto = type === 'photo' ? photo?.url ?? gardee : null;
   const [poses, setPoses] = useState(false);
   const [choixGoal, setChoixGoal] = useState(false);
   // Les deux dessins proposés sous les tuiles, celui déjà choisi en premier.
@@ -84,7 +89,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
     setEnvoi(true);
     setErreur('');
     try {
-      await onEnregistrer({ jour, phrase: phrase.trim(), imageType: type, imageRef: type === 'aucune' || photo ? null : nom, goalId, photo: photo?.blob });
+      await onEnregistrer({ jour, phrase: phrase.trim(), imageType: type, imageRef: type === 'aucune' || photo ? null : nom, goalId, colles: type === 'photo' ? colles : [], photo: photo?.blob });
     } catch {
       setErreur("Pas enregistré. Vérifie le réseau et réessaie, ta phrase est toujours là.");
       setEnvoi(false);
@@ -113,6 +118,9 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const hp = Math.max(120, Math.min(270 - r, lp / forme));
   const yp = 92 + (270 - r - hp) / 2;
   const pts = ajuste ? `${xp},${yp} ${xp + lp},${yp} ${xp + lp},${yp + hp} ${xp},${yp + hp}` : `12,92 378,92 378,${350 - r} 12,${362 - r}`;
+  if (coller && urlPhoto) {
+    return <Coller url={urlPhoto} forme={forme} colles={colles} onFermer={() => setColler(false)} onGarder={(c) => { setColles(c); setColler(false); }} />;
+  }
   return (
     <form onSubmit={envoyer} data-brouillon style={{ position: 'relative', height: 844 - d }}>
       <svg viewBox="0 0 390 844" width={390} height={844} aria-hidden="true" style={{ position: 'absolute' }}>
@@ -132,13 +140,20 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
         ) : (
           <>
             <clipPath id="ap"><polygon points={pts} /></clipPath>
-            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={ajuste ? xp : 12} y={ajuste ? yp : 92} l={ajuste ? lp : 366} h={ajuste ? hp : 270 - r} /></g>
+            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} colles={colles} x={ajuste ? xp : 12} y={ajuste ? yp : 92} l={ajuste ? lp : 366} h={ajuste ? hp : 270 - r} /></g>
             <polygon points={pts} fill="none" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
           </>
         )}
       </svg>
       <h1 className="titre abs" style={{ left: 30, top: 31, margin: 0, fontSize: avant ? 21 : 25, lineHeight: '34px', transform: 'rotate(-2deg)', whiteSpace: 'nowrap' }}>{titre}</h1>
       <BoutonFermer label="Fermer sans garder" onClick={onFermer} />
+      {urlPhoto && (
+        <button type="button" aria-label="Coller un autocollant" onClick={() => setColler(true)} className="abs"
+          style={{ right: 16, top: 308 - r, height: 44, padding: '0 12px 0 8px', display: 'flex', alignItems: 'center', gap: 6, background: '#fff', border: `4px solid ${ENCRE}`, boxShadow: `4px 4px 0 ${ENCRE}`, fontWeight: 600, fontSize: 16 }}>
+          <svg viewBox="-55 -55 110 110" width={28} height={28} aria-hidden="true"><Autocollant nom="etoile" /></svg>
+          Autocollant
+        </button>
+      )}
 
       <input className="champ abs" aria-label="Raconte en une phrase" placeholder="Raconte en une phrase" value={phrase} maxLength={160} enterKeyHint="done"
         onChange={(e) => setPhrase(e.target.value)} style={{ left: 12, top: 370 - r, width: 366, background: phrase ? '#FFE600' : '#fff' }} />
@@ -160,6 +175,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
           setFormePhoto(img.width / img.height);
           img.close();
           setPhoto({ blob, url: URL.createObjectURL(blob) });
+          setColles([]); // les autocollants appartenaient à l'ancienne photo
           setType('photo');
           setNom(null);
           setErreur('');

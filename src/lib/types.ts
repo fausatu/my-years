@@ -3,6 +3,9 @@ export type TypeImage = 'aucune' | 'photo' | 'dessin' | 'autocollant';
 export type Forme = 'bulle' | 'eclat' | 'bandeau';
 export type Couleur = 'blanc' | 'jaune' | 'rose' | 'bleu' | 'violet';
 
+/** Un autocollant collé sur une photo : place, taille (t) et angle, relatifs à la photo. */
+export type Colle = { nom: string; x: number; y: number; t: number; a: number };
+
 export type Moment = {
   id: string;
   jour: string; // AAAA-MM-JJ
@@ -13,6 +16,7 @@ export type Moment = {
   creeLe: string;
   forme: Forme | null; // forme et couleur du texte, vides pour « Surprise »
   couleur: Couleur | null;
+  colles: Colle[];
 };
 
 export type Rythme = 'une_fois' | 'plusieurs_fois' | 'regulierement';
@@ -39,6 +43,7 @@ export type Saisie = {
   imageType: TypeImage;
   imageRef: string | null;
   goalId: string | null;
+  colles: Colle[];
   photo?: Blob; // photo nouvellement choisie, pas encore enregistrée
 };
 
