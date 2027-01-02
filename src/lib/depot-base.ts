@@ -88,6 +88,11 @@ export const depotBase: Depot = {
     if (error) throw error;
     return data as { cle: string; nom: string; art: string }[];
   },
+  async importerPerso(liste) {
+    const { error } = await base().from('myyears_autocollants')
+      .upsert(liste.map((a, ordre) => ({ cle: a.cle, nom: a.nom, art: a.art, ordre })), { onConflict: 'proprietaire,cle' });
+    if (error) throw error;
+  },
   async supprimer(m) {
     const { error } = await base().from('myyears_moments').delete().eq('id', m.id);
     if (error) throw error;

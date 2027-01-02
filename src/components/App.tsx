@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ESSAI } from '../lib/config';
 import { annee, aujourdhui, mois } from '../lib/dates';
-import { base, depotBase } from '../lib/depot-base';
-import { depotEssai } from '../lib/depot-essai';
+import { depot } from '../lib/depot';
+import { base } from '../lib/depot-base';
 import { Manque, useManque } from '../lib/ecran';
 import { surveiller } from '../lib/maj';
-import type { Depot, Goal, Moment, Saisie, SaisieGoal, Annee as Infos } from '../lib/types';
+import type { Goal, Moment, Saisie, SaisieGoal, Annee as Infos } from '../lib/types';
 import { styles } from '../lib/etiquette';
 import * as verrou from '../lib/verrou';
 import AddCase from './AddCase';
@@ -23,7 +23,6 @@ import Rappel from './Rappel';
 import OpenCase from './OpenCase';
 import { Connexion, Verrou } from './Porte';
 
-const depot: Depot = ESSAI ? depotEssai : depotBase;
 /** Au-delà d'une minute en arrière-plan, l'app redemande le code. */
 const REVERROU = 60_000;
 

@@ -47,13 +47,16 @@ export type Saisie = {
   photo?: Blob; // photo nouvellement choisie, pas encore enregistrée
 };
 
+export type Perso = { cle: string; nom: string; art: string };
+
 export interface Depot {
   moments(annee: number): Promise<Moment[]>;
   goals(annee: number): Promise<Goal[]>;
   enregistrer(saisie: Saisie, avant?: Moment): Promise<Moment>;
   supprimer(moment: Moment): Promise<void>;
   /** Les autocollants personnels, gardés en base privée et jamais dans le code. */
-  perso(): Promise<{ cle: string; nom: string; art: string }[]>;
+  perso(): Promise<Perso[]>;
+  importerPerso(liste: Perso[]): Promise<void>;
   habiller(moment: Moment, forme: Forme | null, couleur: Couleur | null): Promise<Moment>;
   enregistrerGoal(goal: SaisieGoal, avant?: Goal): Promise<Goal>;
   /** « Je n'en ai plus envie » : le goal quitte le mur, ses cases restent dans le livre. */

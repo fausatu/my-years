@@ -158,6 +158,7 @@ create table public.myyears_autocollants (
   primary key (proprietaire, cle)
 );
 alter table public.myyears_autocollants enable row level security;
-create policy "ses autocollants" on public.myyears_autocollants for select to authenticated
-  using (proprietaire = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())));
+create policy "ses autocollants" on public.myyears_autocollants for all to authenticated
+  using (proprietaire = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())))
+  with check (proprietaire = (select auth.uid()) and exists (select 1 from public.acces where acces.personne = (select auth.uid())));
 revoke all on public.myyears_autocollants from anon;

@@ -1,5 +1,8 @@
+import { useState } from 'react';
+import { depot } from '../lib/depot';
 import { useManque } from '../lib/ecran';
-import { AUTOCOLLANTS, Autocollant } from './Art';
+import { lirePerso } from '../lib/perso';
+import { ajouterPerso, AUTOCOLLANTS, Autocollant } from './Art';
 import { BoutonFermer, ENCRE, Rayons } from './decor';
 
 const MOTS = ['waouh', 'ha-ha', 'yes', 'trop-bien', 'couronne', 'lunettes', 'chapeau-de-fete', 'noeud'];
@@ -12,12 +15,24 @@ function groupes(): [string, string[]][] {
     ['Mots et accessoires', MOTS],
     ['Le reste', cles.filter((k) => !k.startsWith('moi/') && !k.startsWith('mood-') && !MOTS.includes(k))],
   ];
-  return tous.filter(([, c]) => c.length);
+  return tous.filter(([t, c]) => c.length || t === 'Moi');
 }
 
 /** La planche des autocollants, qui défile, par-dessus l'écran d'ajout. */
 export default function Autocollants({ choisi, onChoisir, onFermer }: { choisi: string | null; onChoisir: (nom: string) => void; onFermer: () => void }) {
   const d = useManque();
+  const [etat, setEtat] = useState('');
+  const importer = async (f: File) => {
+    setEtat('Un instant…');
+    try {
+      const liste = lirePerso(await f.text());
+      await depot.importerPerso(liste);
+      ajouterPerso(liste);
+      setEtat(`${liste.length} autocollants ajoutés.`);
+    } catch {
+      setEtat('Import impossible. Vérifie le fichier et le réseau.');
+    }
+  };
   return (
     <div role="dialog" aria-label="Autocollants" className="abs" style={{ inset: 0, background: '#fff', zIndex: 2 }}>
       <svg viewBox="0 0 390 844" width={390} height={844} aria-hidden="true" style={{ position: 'absolute' }}>
@@ -37,10 +52,16 @@ export default function Autocollants({ choisi, onChoisir, onFermer }: { choisi: 
           ...cles.map((k, i) => (
             <button key={k} type="button" aria-pressed={choisi === k} onClick={() => onChoisir(k)}
               style={{ width: 84, height: 104, padding: '0 0 6px', background: '#F3EEFF', border: `${choisi === k ? 7 : 4}px solid ${choisi === k ? '#5B2BE0' : ENCRE}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, overflow: 'hidden' }}>
-              <svg viewBox="-66 -66 132 132" width={72} height={72} aria-hidden="true"><Autocollant nom={k} transform={`rotate(${[-6, 4, -3, 5][i % 4]})`} /></svg>
-              <span style={{ whiteSpace: 'nowrap' }}>{AUTOCOLLANTS[k].nom}</span>
+              <svg viewBox="-66 -66 132 132" width={68} height={68} aria-hidden="true"><Autocollant nom={k} transform={`rotate(${[-6, 4, -3, 5][i % 4]})`} /></svg>
+              <span style={{ lineHeight: '13px', padding: '0 2px' }}>{AUTOCOLLANTS[k].nom}</span>
             </button>
           )),
+          ...(titre === 'Moi' ? [
+            <label key="importer" style={{ gridColumn: '1 / -1', padding: '10px', textAlign: 'center', background: '#fff', border: `4px dashed #5B2BE0`, fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
+              {etat || 'Importer mes autocollants'}
+              <input type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importer(f); }} />
+            </label>,
+          ] : []),
         ])}
       </div>
     </div>
