@@ -4,7 +4,7 @@ import { jourEnClair } from '../lib/dates';
 import { useManque } from '../lib/ecran';
 import { lignes } from '../lib/texte';
 import type { Depot, Moment } from '../lib/types';
-import { Art, DESSINS, usePhoto } from './Art';
+import { Art, dessinDe, usePhoto } from './Art';
 import { BoutonFermer, Chevron, ENCRE, Rayons } from './decor';
 
 /** Forme de l'image (largeur / hauteur) : en grand, le cadre la suit, sans jamais couper. */
@@ -16,7 +16,8 @@ export function useForme(depot: Depot, m: Pick<Moment, 'imageType' | 'imageRef'>
     i.onload = () => setPhoto({ url, r: i.naturalWidth / i.naturalHeight });
     i.src = url;
   }
-  if (m.imageType === 'dessin') { const d = (DESSINS[m.imageRef ?? ''] ?? DESSINS.film).entier; return d[2] / d[3]; }
+  const d = dessinDe(m.imageType, m.imageRef);
+  if (d) return d.vue[2] / d.vue[3];
   if (m.imageType === 'autocollant') return 1;
   return photo?.r ?? 1;
 }
@@ -57,7 +58,7 @@ export default function OpenCase({ depot, moment, avant, apres, onVoir, onFermer
         {image && (
           <>
             <rect x={x} y={92} width={l} height={h} fill="#fff" />
-            <Art depot={depot} type={moment.imageType} nom={moment.imageRef} x={x} y={92} l={l} h={h} mode="entier" />
+            <Art depot={depot} type={moment.imageType} nom={moment.imageRef} x={x} y={92} l={l} h={h} />
             <rect x={x} y={92} width={l} height={h} fill="none" stroke={ENCRE} strokeWidth={5.5} />
           </>
         )}

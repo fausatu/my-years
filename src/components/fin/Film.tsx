@@ -60,7 +60,7 @@ const etoile = (cx: number, cy: number, r: number) =>
 /** Une image d'un moment dans un rectangle, ou sa phrase quand il n'y a pas d'image. */
 function Image({ depot, m, x, y, l, h, rang }: { depot: Depot; m: Moment; x: number; y: number; l: number; h: number; rang: number }) {
   if (m.imageType === 'aucune') return <PhraseSeule phrase={m.phrase} b={{ x, y, l, h }} decor={rang % 3} />;
-  return <Art depot={depot} type={m.imageType} nom={m.imageRef} x={x} y={y} l={l} h={h} mode="entier" />;
+  return <Art depot={depot} type={m.imageType} nom={m.imageRef} x={x} y={y} l={l} h={h} />;
 }
 
 /** Un moment en grand : le cadre prend la forme de l'image, rien n'est coupé. */

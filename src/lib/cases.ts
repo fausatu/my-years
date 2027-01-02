@@ -3,11 +3,11 @@
 export type Pt = [number, number][]; // haut gauche, haut droit, bas droit, bas gauche
 
 const G = 14, D = 348, H = 14, B = 608, W = D - G;
-const PHRASE = 44; // place prise par la phrase sous une photo
+const PHRASE = 44; // place prise par une phrase courte
 const borne = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 /** Part de la case couverte par la photo quand on la montre en entier. */
-function remplit(q: Pt, forme: number) {
+function remplit(q: Pt, forme: number, PHRASE: number) {
   const l = Math.min(q[1][0], q[2][0]) - Math.max(q[0][0], q[3][0]) - 12;
   const h = Math.min(q[2][1], q[3][1]) - Math.max(q[0][1], q[1][1]) - PHRASE - 12;
   if (l <= 0 || h <= 0) return 0;
@@ -25,7 +25,7 @@ const largeurPour = (forme: number | null, h: number, defaut: number, min: numbe
   forme ? borne(forme * (h - PHRASE), min, max) : defaut;
 
 /** « formes » : la forme de chaque photo, ou null quand la case s'adapte à tout (dessin, autocollant, phrase, « À suivre »). */
-export function disposer(formes: (number | null)[]): Pt[] {
+export function disposer(formes: (number | null)[], phrase: (i: number, q: Pt) => number = () => PHRASE): Pt[] {
   const n = formes.length;
   if (n <= 1) return [[[G, H], [D, H], [D, B], [G, B]]];
   const choix: Pt[][] = [];
@@ -52,15 +52,17 @@ export function disposer(formes: (number | null)[]): Pt[] {
       ]);
     }
     // une grande colonne à gauche ou à droite, deux l'une sur l'autre à côté
-    const lg = largeurPour(a, B - H, 200, 160, 220);
+    const lg = largeurPour(a, B - H, 176, 160, 182);
     choix.push([colonne(G, G + lg, H, B, [0, 0]), colonne(G + lg + 12, D, H, 303, [0, 0]), colonne(G + lg + 12, D, 315, B, [0, 0])]);
-    const ld = largeurPour(c, B - H, 200, 160, 220);
+    const ld = largeurPour(c, B - H, 176, 160, 182);
     choix.push([colonne(G, D - ld - 12, H, 303, [0, 0]), colonne(G, D - ld - 12, 315, B, [0, 0]), colonne(D - ld, D, H, B, [0, 0])]);
   }
   // Sans photo, le premier découpage (celui de la planche) l'emporte.
   const note = (qs: Pt[]) => {
-    const notes = formes.flatMap((f, i) => (f ? [remplit(qs[i], f)] : []));
-    return notes.length ? notes.reduce((s, x) => s + x, 0) / notes.length + Math.min(...notes) : 0;
+    const notes = formes.flatMap((f, i) => (f ? [remplit(qs[i], f, phrase(i, qs[i]))] : []));
+    // Une phrase qui mange plus du tiers de sa case compte contre ce découpage.
+    const serre = qs.reduce((s, q, i) => s + Math.max(0, phrase(i, q) / (Math.min(q[2][1], q[3][1]) - Math.max(q[0][1], q[1][1])) - 0.33), 0);
+    return (notes.length ? notes.reduce((s, x) => s + x, 0) / notes.length + Math.min(...notes) : 0) - 2 * serre;
   };
   return choix.reduce((m, q) => (note(q) > note(m) + 0.02 ? q : m), choix[0]);
 }

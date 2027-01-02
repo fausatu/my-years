@@ -47,13 +47,22 @@ const zonePhoto = (q: Pt, cartouche: number) => {
 };
 const points = (q: Pt) => q.map((p) => p.join(',')).join(' ');
 
+/** La phrase d'une case, toujours en entier : plus petite si elle est longue. */
+function legende(moment: Moment, q: Pt) {
+  if (moment.imageType === 'aucune') return null;
+  const large = Math.min(q[2][0] - q[3][0], boite(q).l) - 40;
+  let corps = 15, t = lignes(moment.phrase, large, `600 ${corps}px Lexend`, 40);
+  while (corps > 12 && t.lignes.length > 3) { corps -= 1; t = lignes(moment.phrase, large, `600 ${corps}px Lexend`, 40); }
+  const pas = corps + 3;
+  return { ...t, corps, pas, h: 12 + t.lignes.length * pas };
+}
+
 function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Moment; q: Pt; id: string; rang: number; neuve: boolean }) {
   const b = boite(q);
   const sans = moment.imageType === 'aucune';
   const basGauche = q[3], basDroit = q[2];
-  const largeurBas = basDroit[0] - basGauche[0];
-  const cartouche = sans ? null : lignes(moment.phrase, Math.min(largeurBas, b.l) - 40, "600 15px Lexend", 2);
-  const hc = cartouche ? 12 + cartouche.lignes.length * 18 : 0;
+  const cartouche = legende(moment, q);
+  const hc = cartouche?.h ?? 0;
   return (
     <g role="button" tabIndex={0} aria-label={`Revoir le moment, ${moment.phrase}`} data-moment={moment.id}>
       {neuve && <polygon points={points(q)} fill="#FFE600" stroke="#FFE600" strokeWidth={17} strokeLinejoin="round" />}
@@ -71,7 +80,7 @@ function Case({ depot, moment, q, id, rang, neuve }: { depot: Depot; moment: Mom
         return (
           <g>
             <rect x={x} y={y} width={w} height={hc} fill="#FFE600" stroke={ENCRE} strokeWidth={4} />
-            {cartouche.lignes.map((t, i) => <text key={i} x={x + w / 2} y={y + 20.5 + i * 18} textAnchor="middle" fontSize={15} fill={ENCRE}>{t}</text>)}
+            {cartouche.lignes.map((t, i) => <text key={i} x={x + w / 2} y={y + 5.5 + cartouche.corps + i * cartouche.pas} textAnchor="middle" fontSize={cartouche.corps} fill={ENCRE}>{t}</text>)}
           </g>
         );
       })()}
@@ -102,7 +111,8 @@ function Page({ depot, f, j, neuve }: { depot: Depot; f: Feuille; j: number; neu
   const n = f.cases.length;
   const photos = useFormes(depot, f.cases);
   // « À suivre » est une case comme les autres, qui s'adapte à la place qui reste.
-  const formes = f.suite && n ? disposer([...photos, null]) : disposer(photos);
+  const place = (i: number, q: Pt) => (f.cases[i] ? legende(f.cases[i], q)?.h ?? 0 : 0);
+  const formes = f.suite && n ? disposer([...photos, null], place) : disposer(photos, place);
   const coin = !f.suite;
   return (
     <svg viewBox={`0 0 ${L} ${H}`} width={L} height={H} role="group" aria-label={nom}>

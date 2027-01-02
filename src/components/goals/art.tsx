@@ -25,6 +25,17 @@ export const imagesDeGoal = () => [
 ];
 export const estImageDeGoal = (cle: string) => !!(IMAGES[cle] || DESSINEES[cle]);
 
+/** Le dessin d'une image de goal et ses bornes, pour le montrer en entier dans une case. */
+export function dessinDeGoal(cle: string): { art: string; vue: [number, number, number, number] } | null {
+  if (IMAGES[cle]) return { art: IMAGES[cle].art, vue: [0, 0, 170, 150] };
+  const d = cle === 'parler' ? DESSINS.main : cle === 'mer' ? DESSINS.mer : cle === 'film' ? DESSINS.film : null;
+  if (d) return { art: d.art, vue: d.entier };
+  if (cle === 'code') return { art: code, vue: [0, 0, 158, 140] };
+  if (cle === 'sortir') return { art: sortir, vue: [0, 0, 99, 90] };
+  if (cle === 'nous') return { art: nous, vue: [0, 0, 99, 90] };
+  return null;
+}
+
 export const faites = (g: Goal, cases: Moment[]) => g.deja + cases.length;
 export const fini = (g: Goal, cases: Moment[]) => (g.etapes ? faites(g, cases) >= g.etapes : g.rythme === 'une_fois' && cases.length > 0);
 

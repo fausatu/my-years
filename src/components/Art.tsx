@@ -5,7 +5,7 @@ import classe from '../art/classe';
 import film from '../art/film';
 import mer from '../art/mer';
 import { POSES } from '../art/poses';
-import { ArtGoal, estImageDeGoal } from './goals/art';
+import { dessinDeGoal } from './goals/art';
 import type { Depot, TypeImage } from '../lib/types';
 
 type Boite = [number, number, number, number];
@@ -16,6 +16,13 @@ export const DESSINS: Record<string, { nom: string; art: string; cadre: Boite; e
 };
 for (const [k, p] of Object.entries(POSES)) DESSINS[k] = { ...p, cadre: [0, 0, 366, 320], entier: [0, 0, 366, 320] };
 export { AUTOCOLLANTS };
+
+/** Le dessin montré par une case, s'il y en a un (un dessin de Fausat ou l'image d'un goal). */
+export function dessinDe(type: TypeImage, nom: string | null) {
+  if (type === 'dessin') { const d = DESSINS[nom ?? ''] ?? DESSINS.film; return { art: d.art, vue: d.entier }; }
+  if (type === 'autocollant' && nom && !AUTOCOLLANTS[nom]) return dessinDeGoal(nom);
+  return null;
+}
 
 /** Chaque copie d'un dessin reçoit ses propres identifiants, pour que les dégradés ne se mélangent pas. */
 function renommer(art: string, suffixe: string) {
@@ -49,17 +56,14 @@ type Props = {
   type: TypeImage;
   nom: string | null;
   x: number; y: number; l: number; h: number;
-  /** Pour les dessins : « entier » montre tout, « cadre » recadre pour remplir la case. */
-  mode?: 'cadre' | 'entier';
   apercu?: string | null; // photo choisie, pas encore enregistrée
-  /** Partie de la case où la photo tient sans être touchée par les bords en biais. */
+  /** Partie de la case où l'image tient entière, sans les bords en biais ni la phrase. */
   zone?: { x: number; y: number; l: number; h: number };
 };
 
-export function Art({ depot, type, nom, x, y, l, h, mode = 'cadre', apercu, zone }: Props) {
+export function Art({ depot, type, nom, x, y, l, h, apercu, zone }: Props) {
   const suffixe = useId().replace(/[^a-zA-Z0-9]/g, '');
   const url = usePhoto(depot, type === 'photo' && !apercu ? nom : null);
-  const ratio = mode === 'entier' ? 'xMidYMid meet' : 'xMidYMid slice';
   if (type === 'photo') {
     // Une photo est toujours entière et centrée, avec les rayons violets autour.
     const src = apercu ?? url;
@@ -74,21 +78,31 @@ export function Art({ depot, type, nom, x, y, l, h, mode = 'cadre', apercu, zone
       </g>
     );
   }
-  if (type === 'autocollant') {
-    // Une case peut aussi porter l'image d'un goal.
-    if (nom && !AUTOCOLLANTS[nom] && estImageDeGoal(nom)) return <ArtGoal cle={nom} x={x} y={y} l={l} h={h} />;
-    // Rayons violets derrière, l'autocollant en entier au milieu.
+  // Un dessin se voit en entier, comme une photo, avec les rayons autour.
+  const dessin = dessinDe(type, nom);
+  if (dessin) {
+    const z = zone ?? { x, y, l, h };
+    const [, , vl, vh] = dessin.vue;
+    const k = Math.min(z.l / vl, z.h / vh);
     return (
-      <svg x={x} y={y} width={l} height={h} viewBox="-70 -68 140 136" preserveAspectRatio="xMidYMid meet" overflow="hidden">
-        <rect x={-500} y={-500} width={1000} height={1000} fill="#5B2BE0" />
-        {rayons(0, 0)}
-        <Autocollant nom={nom} transform="rotate(-4)" />
-      </svg>
+      <g>
+        <svg x={x} y={y} width={l} height={h} viewBox={`0 0 ${l} ${h}`} overflow="hidden">
+          <rect width={l} height={h} fill="#5B2BE0" />
+          {rayons(l / 2, h / 2)}
+        </svg>
+        <svg x={z.x + (z.l - vl * k) / 2} y={z.y + (z.h - vh * k) / 2} width={vl * k} height={vh * k} viewBox={dessin.vue.join(' ')} overflow="hidden"
+          dangerouslySetInnerHTML={{ __html: renommer(dessin.art, suffixe) }} />
+      </g>
     );
   }
-  const d = DESSINS[nom ?? ''] ?? DESSINS.film;
+  // Reste l'autocollant : rayons violets derrière, en entier au milieu.
+  // Avec une longue phrase en bas, il remonte dans la place qui reste.
+  const hauteur = zone && zone.h < h * 0.75 ? (136 * h) / zone.h : 136;
   return (
-    <svg x={x} y={y} width={l} height={h} viewBox={(mode === 'entier' ? d.entier : d.cadre).join(' ')} preserveAspectRatio={ratio}
-      dangerouslySetInnerHTML={{ __html: renommer(d.art, suffixe) }} />
+    <svg x={x} y={y} width={l} height={h} viewBox={`-70 -68 140 ${hauteur}`} preserveAspectRatio="xMidYMid meet" overflow="hidden">
+      <rect x={-500} y={-500} width={1000} height={1000} fill="#5B2BE0" />
+      {rayons(0, 0)}
+      <Autocollant nom={nom} transform="rotate(-4)" />
+    </svg>
   );
 }

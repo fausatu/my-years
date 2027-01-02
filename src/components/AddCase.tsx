@@ -5,7 +5,7 @@ import { useManque } from '../lib/ecran';
 import { useForme } from './OpenCase';
 import { preparerPhoto } from '../lib/photo';
 import type { Depot, Goal, Moment, Saisie, TypeImage } from '../lib/types';
-import { Art, Autocollant, AUTOCOLLANTS, DESSINS } from './Art';
+import { Art, Autocollant, AUTOCOLLANTS, dessinDe, DESSINS } from './Art';
 import Autocollants from './Autocollants';
 import { ArtGoal, cleAffiche } from './goals/art';
 import Planche from './Planche';
@@ -105,11 +105,13 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const cache = { position: 'absolute' as const, inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: 16, cursor: 'pointer' };
   const fleche = <svg width={14} height={18} viewBox="0 0 14 18" aria-hidden="true" style={{ display: 'inline-block', marginLeft: 12, verticalAlign: -3 }}><path d="M3 2L10 9 3 16" stroke="#5B2BE0" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-  const lp = type === 'photo' ? Math.max(120, Math.min(366, (270 - r) * forme)) : 366;
+  // Une photo ou un dessin donne sa forme au cadre.
+  const ajuste = type === 'photo' || !!dessinDe(type, nom);
+  const lp = ajuste ? Math.max(120, Math.min(366, (270 - r) * forme)) : 366;
   const xp = 12 + (366 - lp) / 2;
   const hp = Math.max(120, Math.min(270 - r, lp / forme));
   const yp = 92 + (270 - r - hp) / 2;
-  const pts = type === 'photo' ? `${xp},${yp} ${xp + lp},${yp} ${xp + lp},${yp + hp} ${xp},${yp + hp}` : `12,92 378,92 378,${350 - r} 12,${362 - r}`;
+  const pts = ajuste ? `${xp},${yp} ${xp + lp},${yp} ${xp + lp},${yp + hp} ${xp},${yp + hp}` : `12,92 378,92 378,${350 - r} 12,${362 - r}`;
   return (
     <form onSubmit={envoyer} data-brouillon style={{ position: 'relative', height: 844 - d }}>
       <svg viewBox="0 0 390 844" width={390} height={844} aria-hidden="true" style={{ position: 'absolute' }}>
@@ -129,7 +131,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
         ) : (
           <>
             <clipPath id="ap"><polygon points={pts} /></clipPath>
-            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={type === 'photo' ? xp : 12} y={type === 'photo' ? yp : 92} l={type === 'photo' ? lp : 366} h={type === 'photo' ? hp : 270 - r} /></g>
+            <g clipPath="url(#ap)"><Art depot={depot} type={type} nom={nom} apercu={photo?.url} x={ajuste ? xp : 12} y={ajuste ? yp : 92} l={ajuste ? lp : 366} h={ajuste ? hp : 270 - r} /></g>
             <polygon points={pts} fill="none" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
           </>
         )}
@@ -178,10 +180,10 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
       )}
       {type === 'autocollant' && (
         <>
-          {rangee.map((k, n) => (
-            <button key={k} type="button" aria-label={AUTOCOLLANTS[k].nom} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
+          {(affiche && !AUTOCOLLANTS[affiche] ? [affiche, rangee[0]] : rangee).map((k, n) => (
+            <button key={k} type="button" aria-label={AUTOCOLLANTS[k]?.nom ?? 'Image du goal'} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
               style={{ left: 12 + n * 127, top: 522 - r, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#F3EEFF' }}>
-              <svg viewBox="-66 -66 132 132" width="100%" height="100%" aria-hidden="true"><Autocollant nom={k} /></svg>
+              <svg viewBox="-66 -66 132 132" width="100%" height="100%" aria-hidden="true">{AUTOCOLLANTS[k] ? <Autocollant nom={k} /> : <ArtGoal cle={k} x={-66} y={-66} l={132} h={132} />}</svg>
             </button>
           ))}
           <button type="button" aria-label="Voir tous les autocollants" onClick={() => setPlanche(true)} className="titre abs"
@@ -221,7 +223,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
       </button>
       {poses && (
         <Planche titre="Moi en dessin" choisi={nom} onChoisir={prendreDessin} onFermer={() => setPoses(false)}
-          choix={Object.entries(DESSINS).map(([cle, v]) => ({ cle, nom: v.nom, image: <svg width={112} height={100} viewBox={v.cadre.join(' ')} preserveAspectRatio="xMidYMid slice"><Art depot={depot} type="dessin" nom={cle} x={v.cadre[0]} y={v.cadre[1]} l={v.cadre[2]} h={v.cadre[3]} /></svg> }))} />
+          choix={Object.entries(DESSINS).map(([cle, v]) => ({ cle, nom: v.nom, image: <Art depot={depot} type="dessin" nom={cle} x={0} y={0} l={112} h={100} /> }))} />
       )}
       {planche && <Autocollants choisi={nom} onChoisir={prendre} onFermer={() => setPlanche(false)} />}
     </form>

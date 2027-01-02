@@ -1,6 +1,7 @@
 'use client';
 // La forme (largeur / hauteur) des photos d'une page, pour que les cases la prennent.
 import { useEffect, useState } from 'react';
+import { dessinDe } from '../components/Art';
 import type { Depot, Moment } from './types';
 
 const connues = new Map<string, number>();
@@ -20,5 +21,8 @@ export function useFormes(depot: Depot, moments: Moment[]): (number | null)[] {
     }
     return () => { vivant = false; };
   }, [depot, refs.join('|')]);
-  return refs.map((r) => (r ? connues.get(r) ?? null : null));
+  return moments.map((m, i) => {
+    const d = dessinDe(m.imageType, m.imageRef);
+    return d ? d.vue[2] / d.vue[3] : refs[i] ? connues.get(refs[i]) ?? null : null;
+  });
 }
