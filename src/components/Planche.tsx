@@ -23,7 +23,8 @@ export default function Planche({ titre, choix, choisi, onChoisir, onFermer, ent
   return (
     <div role="dialog" aria-label={titre} className="abs" style={{ inset: 0, background: '#fff', zIndex: 2 }}>
       <svg viewBox="0 0 390 100" width={390} height={100} aria-hidden="true" style={{ position: 'absolute' }}>
-        <Rayons h={110} />
+        <clipPath id="pl"><rect width={390} height={98} /></clipPath>
+        <g clipPath="url(#pl)"><Rayons h={110} /></g>
         <path d="M0 98H390" stroke={ENCRE} strokeWidth={5} />
         <g transform="rotate(-2 120 50)">
           <rect x={21} y={30} width={266} height={48} fill={ENCRE} />

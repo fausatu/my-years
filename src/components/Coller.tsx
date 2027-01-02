@@ -21,7 +21,7 @@ export default function Coller({ url, forme, colles, onGarder, onFermer }: Props
   const [liste, setListe] = useState(colles);
   const [choisi, setChoisi] = useState(colles.length - 1);
   const [planche, setPlanche] = useState(false);
-  const [rangee, setRangee] = useState(['etoile', 'coeur', 'doudou', 'fleur']);
+  const [rangee, setRangee] = useState(['mood-joie', 'etoile', 'coeur', 'doudou']);
   const svg = useRef<SVGSVGElement>(null);
   const doigts = useRef(new Map<number, Point>());
   const geste = useRef<{ quoi: 'poser' | 'poignee'; i: number; depart: Point[]; avant: Colle } | null>(null);
