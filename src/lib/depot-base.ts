@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { CLE_PUBLIQUE, URL_BASE } from './config';
+import { deballer, emballer } from './coffre';
 import { annee } from './dates';
+import { lirePerso } from './perso';
 import type { Colle, Couleur, Depot, Forme, Goal, Moment, TypeImage } from './types';
 
 let client: SupabaseClient | null = null;
@@ -13,6 +15,12 @@ const lire = (l: Ligne): Moment => ({ id: l.id, jour: l.jour, phrase: l.phrase, 
 const CHAMPS_GOAL = 'id,annee,titre,rythme,discret,affiche,etapes,deja';
 
 const adresses = new Map<string, { url: Promise<string>; fin: number }>();
+
+async function coffre() {
+  const { data } = await base().auth.getSession();
+  if (!data.session) throw new Error('Reconnecte-toi');
+  return `${data.session.user.id}/perso/autocollants.png`;
+}
 
 export const depotBase: Depot = {
   async moments(a) {
@@ -84,13 +92,14 @@ export const depotBase: Depot = {
     return lire(data as Ligne);
   },
   async perso() {
-    const { data, error } = await base().from('myyears_autocollants').select('cle,nom,art').order('ordre');
-    if (error) throw error;
-    return data as { cle: string; nom: string; art: string }[];
+    const { data, error } = await base().storage.from(SEAU).download(await coffre());
+    // Rien d'importé pour l'instant : le fichier n'existe pas encore.
+    if (error) return [];
+    return lirePerso(deballer(new Uint8Array(await data.arrayBuffer())));
   },
   async importerPerso(liste) {
-    const { error } = await base().from('myyears_autocollants')
-      .upsert(liste.map((a, ordre) => ({ cle: a.cle, nom: a.nom, art: a.art, ordre })), { onConflict: 'proprietaire,cle' });
+    const image = new Blob([emballer(JSON.stringify({ autocollants: liste }))], { type: 'image/png' });
+    const { error } = await base().storage.from(SEAU).upload(await coffre(), image, { contentType: 'image/png', upsert: true, cacheControl: '0' });
     if (error) throw error;
   },
   async supprimer(m) {
