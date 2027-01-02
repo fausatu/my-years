@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MOIS, mois } from '../lib/dates';
 import { useManque } from '../lib/ecran';
-import { disposer, type Pt } from '../lib/cases';
+import { disposer, enRangees, tient, type Pt } from '../lib/cases';
 import { mesurer, styles, type Style } from '../lib/etiquette';
 import TexteCase from './Etiquette';
 import { useFormes } from '../lib/formes';
@@ -12,6 +12,9 @@ import { Chevron, ENCRE, Etiquette, Rayons, Silhouette } from './decor';
 import PhraseSeule from './PhraseSeule';
 
 const L = 362, H = 662;
+/** Un dessin ou un autocollant remplit toute sa case ; une photo reste entière sur son fond. */
+const pleine = (m: Moment) => m.imageType === 'dessin' || m.imageType === 'autocollant';
+
 export type Feuille = { mois: number; cases: Moment[]; suite: boolean; no: number; total: number; rang: number };
 
 /** Trois moments par page. Les mois sans rien sont sautés, sauf le mois en cours qui porte « À suivre ». */
@@ -23,8 +26,14 @@ export function feuilles(moments: Moment[], moisEnCours: number): Feuille[] {
   for (let m = 0; m <= dernier; m++) {
     const duMois = tri.filter((x) => mois(x.jour) === m);
     const paquets: Moment[][] = [];
-    for (let i = 0; i < duMois.length; i += 3) paquets.push(duMois.slice(i, i + 3));
-    if (m === dernier && (!paquets.length || paquets[paquets.length - 1].length === 3)) paquets.push([]);
+    for (const x of duMois) {
+      const p = paquets[paquets.length - 1];
+      if (p && tient([...p, x].map(pleine))) p.push(x);
+      else paquets.push([x]);
+    }
+    // « À suivre » a besoin de sa place sur la dernière page.
+    const fin = paquets[paquets.length - 1];
+    if (m === dernier && (!fin || !tient([...fin.map(pleine), false]))) paquets.push([]);
     paquets.forEach((cases, i) => {
       out.push({ mois: m, cases, suite: m === dernier && i === paquets.length - 1, no: i + 1, total: paquets.length, rang });
       rang += cases.length;
@@ -51,15 +60,13 @@ const points = (q: Pt) => q.map((p) => p.join(',')).join(' ');
 /** La place de la phrase en bas d'une case. */
 function legende(moment: Moment, q: Pt, style: Style) {
   if (moment.imageType === 'aucune') return null;
-  return mesurer(moment.phrase, style.forme, Math.min(q[2][0] - q[3][0], boite(q).l) - 20);
+  return mesurer(moment.phrase, style.forme, Math.min(q[2][0] - q[3][0], boite(q).l) - (pleine(moment) ? 40 : 20));
 }
 
 function Case({ depot, moment, q, id, rang, neuve, style }: { depot: Depot; moment: Moment; q: Pt; id: string; rang: number; neuve: boolean; style: Style }) {
   const b = boite(q);
   const sans = moment.imageType === 'aucune';
-  const basGauche = q[3], basDroit = q[2];
-  const cartouche = legende(moment, q, style);
-  const hc = cartouche?.h ?? 0;
+  const hc = legende(moment, q, style)?.h ?? 0;
   return (
     <g role="button" tabIndex={0} aria-label={`Revoir le moment, ${moment.phrase}`} data-moment={moment.id}>
       {neuve && <polygon points={points(q)} fill="#FFE600" stroke="#FFE600" strokeWidth={17} strokeLinejoin="round" />}
@@ -67,12 +74,22 @@ function Case({ depot, moment, q, id, rang, neuve, style }: { depot: Depot; mome
       <g clipPath={`url(#${id})`}>
         {sans
           ? <PhraseSeule phrase={moment.phrase} b={b} decor={rang % 3} />
-          : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} zone={zonePhoto(q, hc)} fond={style.fond} />}
+          : pleine(moment)
+            ? <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} plein />
+            : <Art depot={depot} type={moment.imageType} nom={moment.imageRef} {...b} zone={zonePhoto(q, hc)} fond={style.fond} />}
       </g>
       <polygon points={points(q)} fill="transparent" stroke={ENCRE} strokeWidth={5.5} strokeLinejoin="round" />
-      {cartouche && <TexteCase m={cartouche} style={style} x={(basGauche[0] + basDroit[0] - cartouche.l) / 2 - 2} y={Math.min(basGauche[1], basDroit[1]) - hc - 9} />}
     </g>
   );
+}
+
+/** La phrase, posée par-dessus les cases. Sur une case pleine, elle est à cheval sur le bord du bas. */
+function Legende({ moment, q, style }: { moment: Moment; q: Pt; style: Style }) {
+  const m = legende(moment, q, style);
+  if (!m) return null;
+  const bas = Math.min(q[2][1], q[3][1]);
+  const y = pleine(moment) ? Math.min((q[2][1] + q[3][1]) / 2 - m.h / 2, 630 - m.h) : bas - m.h - 9;
+  return <g data-moment={moment.id}><TexteCase m={m} style={style} x={(q[3][0] + q[2][0] - m.l) / 2 - 2} y={y} /></g>;
 }
 
 function ASuivre({ q }: { q: Pt }) {
@@ -99,7 +116,10 @@ function Page({ depot, f, j, neuve, habits }: { depot: Depot; f: Feuille; j: num
   const photos = useFormes(depot, f.cases);
   // « À suivre » est une case comme les autres, qui s'adapte à la place qui reste.
   const place = (i: number, q: Pt) => (f.cases[i] ? legende(f.cases[i], q, habits.get(f.cases[i].id)!)?.h ?? 0 : 0);
-  const formes = f.suite && n ? disposer([...photos, null], place) : disposer(photos, place);
+  const pleines = f.cases.map(pleine);
+  if (f.suite && n && n < 3) pleines.push(false);
+  const formes = pleines.includes(true) ? enRangees(pleines)
+    : f.suite && n ? disposer([...photos, null], place) : disposer(photos, place);
   const coin = !f.suite;
   return (
     <svg viewBox={`0 0 ${L} ${H}`} width={L} height={H} role="group" aria-label={nom}>
@@ -118,6 +138,7 @@ function Page({ depot, f, j, neuve, habits }: { depot: Depot; f: Feuille; j: num
         </>
       )}
       {f.suite && n > 0 && n < 3 && <ASuivre q={formes[n]} />}
+      {f.cases.map((m, i) => <Legende key={m.id} moment={m} q={formes[i]} style={habits.get(m.id)!} />)}
       <text x={181} y={646} textAnchor="middle" fontSize={15} fill="#5A5273">{nom}</text>
       {coin && <path d={`M${L} ${H - 44}L${L - 44} ${H}V${H - 44}Z`} fill="#E4DBFF" stroke={ENCRE} strokeWidth={4} strokeLinejoin="round" />}
       <rect x={5} y={5} width={26} height={H - 10} fill={`url(#pli${j})`} pointerEvents="none" />

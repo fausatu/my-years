@@ -66,3 +66,39 @@ export function disposer(formes: (number | null)[], phrase: (i: number, q: Pt) =
   };
   return choix.reduce((m, q) => (note(q) > note(m) + 0.02 ? q : m), choix[0]);
 }
+
+// Un dessin ou un autocollant prend une rangée entière, presque à sa forme : c'est la case qui s'adapte,
+// pas l'image qu'on coupe. Les autres moments se partagent une rangée à deux. Deux rangées par page.
+
+/** Les moments d'une page, rangée par rangée (leurs places dans la liste). */
+function rangees(pleines: boolean[]): number[][] {
+  const out: number[][] = [];
+  pleines.forEach((p, i) => {
+    const derniere = out[out.length - 1];
+    if (!p && derniere && derniere.length === 1 && !pleines[derniere[0]]) derniere.push(i);
+    else out.push([i]);
+  });
+  return out;
+}
+
+/** Est-ce que ces cases tiennent sur une page ? */
+export const tient = (pleines: boolean[]) => pleines.length <= 3 && (!pleines.includes(true) || rangees(pleines).length <= 2);
+
+const HAUT: Pt = [[G, H], [D, H], [D, 304], [G, 316]];
+const BAS: Pt = [[G, 336], [D, 324], [D, B], [G, B]];
+const MILIEU: Pt = [[G, 163], [D, 163], [D, 459], [G, 459]];
+
+/** La page quand au moins une case est pleine. */
+export function enRangees(pleines: boolean[]): Pt[] {
+  const r = rangees(pleines);
+  const out: Pt[] = [];
+  r.forEach((cases, k) => {
+    const q = r.length === 1 ? MILIEU : k === 0 ? HAUT : BAS;
+    if (cases.length === 1) { out[cases[0]] = q; return; }
+    const [hg, hd, bd, bg] = q;
+    const y = (a: number[], b: number[], x: number) => a[1] + ((b[1] - a[1]) * (x - G)) / W;
+    out[cases[0]] = [hg, [182, y(hg, hd, 182)], [170, y(bg, bd, 170)], bg];
+    out[cases[1]] = [[196, y(hg, hd, 196)], hd, bd, [184, y(bg, bd, 184)]];
+  });
+  return out;
+}

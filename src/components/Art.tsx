@@ -61,9 +61,11 @@ type Props = {
   zone?: { x: number; y: number; l: number; h: number };
   /** Dans le livre, un fond de couleur à points remplace les rayons violets. */
   fond?: [string, string];
+  /** Le dessin ou l'autocollant remplit la case, d'un bord à l'autre. */
+  plein?: boolean;
 };
 
-export function Art({ depot, type, nom, x, y, l, h, apercu, zone, fond }: Props) {
+export function Art({ depot, type, nom, x, y, l, h, apercu, zone, fond, plein }: Props) {
   const suffixe = useId().replace(/[^a-zA-Z0-9]/g, '');
   const url = usePhoto(depot, type === 'photo' && !apercu ? nom : null);
   const pois = fond && (
@@ -93,6 +95,13 @@ export function Art({ depot, type, nom, x, y, l, h, apercu, zone, fond }: Props)
   }
   // Un dessin se voit en entier, comme une photo, avec les rayons autour.
   const dessin = dessinDe(type, nom);
+  if (dessin && plein) {
+    // La case a presque la forme du dessin, on ne perd qu'un fin bord. Le film garde son bas.
+    return (
+      <svg x={x} y={y} width={l} height={h} viewBox={dessin.vue.join(' ')} preserveAspectRatio={nom === 'film' ? 'xMidYMax slice' : 'xMidYMid slice'} overflow="hidden"
+        dangerouslySetInnerHTML={{ __html: renommer(dessin.art, suffixe) }} />
+    );
+  }
   if (dessin) {
     const z = zone ?? { x, y, l, h };
     const [, , vl, vh] = dessin.vue;
@@ -116,7 +125,7 @@ export function Art({ depot, type, nom, x, y, l, h, apercu, zone, fond }: Props)
   return (
     <g>
       {pois}
-      <svg x={x} y={y} width={l} height={h} viewBox={`-70 -68 140 ${hauteur}`} preserveAspectRatio="xMidYMid meet" overflow="hidden">
+      <svg x={x} y={y} width={l} height={h} viewBox={plein ? '-56 -56 112 112' : `-70 -68 140 ${hauteur}`} preserveAspectRatio="xMidYMid meet" overflow="hidden">
         {!fond && <><rect x={-500} y={-500} width={1000} height={1000} fill="#5B2BE0" />{rayons(0, 0)}</>}
         <Autocollant nom={nom} transform="rotate(-4)" />
       </svg>
