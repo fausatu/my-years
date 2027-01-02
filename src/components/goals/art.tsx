@@ -1,6 +1,7 @@
 'use client';
 import { useId } from 'react';
 import { code, nous, sortir } from '../../art/affiches';
+import { IMAGES } from '../../art/images-goals';
 import type { Goal, Moment } from '../../lib/types';
 import { Autocollant, AUTOCOLLANTS, DESSINS } from '../Art';
 import { ENCRE } from '../decor';
@@ -13,6 +14,16 @@ export function cleAffiche(g: Pick<Goal, 'affiche' | 'rythme'> & { id?: string }
   if (g.rythme === 'une_fois') return 'mer';
   return AU_HASARD[[...(g.id ?? '')].reduce((n, c) => n + c.charCodeAt(0), 0) % AU_HASARD.length];
 }
+
+const DESSINEES: Record<string, string> = { parler: 'Prendre la parole', mer: 'La mer', film: 'Un film', code: 'Coder', sortir: 'Sortir', nous: 'Ensemble' };
+
+/** Les images qu'on peut choisir pour un goal. */
+export const imagesDeGoal = () => [
+  ...Object.entries(IMAGES).map(([cle, v]) => ({ cle, nom: v.nom })),
+  ...Object.entries(DESSINEES).map(([cle, nom]) => ({ cle, nom })),
+  ...Object.entries(AUTOCOLLANTS).map(([cle, v]) => ({ cle, nom: v.nom })),
+];
+export const estImageDeGoal = (cle: string) => !!(IMAGES[cle] || DESSINEES[cle]);
 
 export const faites = (g: Goal, cases: Moment[]) => g.deja + cases.length;
 export const fini = (g: Goal, cases: Moment[]) => (g.etapes ? faites(g, cases) >= g.etapes : g.rythme === 'une_fois' && cases.length > 0);
@@ -65,6 +76,8 @@ export function ArtGoal({ cle, goal, cases = [], x, y, l, h, onTome }: Props) {
     return <svg {...cadre} viewBox="0 0 350 210"><Tomes total={goal.etapes} lus={Math.min(goal.etapes, faites(goal, cases))} onToucher={onTome} /></svg>;
   }
   const renommer = (a: string) => a.replace(/ id="([^"]+)"/g, ` id="$1${suffixe}"`).replace(/url\(#([^)]+)\)/g, `url(#$1${suffixe})`);
+  const image = IMAGES[cle];
+  if (image) return <svg {...cadre} viewBox="0 0 170 150" dangerouslySetInnerHTML={{ __html: renommer(image.art) }} />;
   const dessin = cle === 'parler' ? DESSINS.main : cle === 'mer' ? DESSINS.mer : cle === 'film' ? DESSINS.film : null;
   if (dessin) return <svg {...cadre} viewBox={dessin.cadre.join(' ')} dangerouslySetInnerHTML={{ __html: renommer(dessin.art) }} />;
   const simple = cle === 'code' ? { art: code, vb: '0 0 158 140' } : cle === 'sortir' ? { art: sortir, vb: '0 0 99 90' } : cle === 'nous' ? { art: nous, vb: '0 0 99 90' } : null;

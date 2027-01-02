@@ -7,6 +7,8 @@ import { preparerPhoto } from '../lib/photo';
 import type { Depot, Goal, Moment, Saisie, TypeImage } from '../lib/types';
 import { Art, Autocollant, AUTOCOLLANTS, DESSINS } from './Art';
 import Autocollants from './Autocollants';
+import { ArtGoal, cleAffiche } from './goals/art';
+import Planche from './Planche';
 import { BoutonFermer, ENCRE, Rayons, Silhouette } from './decor';
 
 const ICONES: Record<Exclude<TypeImage, 'aucune'>, { nom: string; couleur: string }> = {
@@ -51,6 +53,14 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
   const formeGardee = useForme(depot, { imageType: type, imageRef: nom });
   const forme = photo ? formePhoto : formeGardee;
   const [planche, setPlanche] = useState(false);
+  const [poses, setPoses] = useState(false);
+  // Les deux dessins proposés sous les tuiles, celui déjà choisi en premier.
+  const [dessins, setDessins] = useState<string[]>(() => {
+    const deja = avant?.imageType === 'dessin' && avant.imageRef && DESSINS[avant.imageRef] ? avant.imageRef : 'saute';
+    return [deja, deja === 'ecole' ? 'saute' : 'ecole'];
+  });
+  const goal = goals.find((g) => g.id === goalId);
+  const affiche = goal && cleAffiche(goal) !== 'tomes' ? cleAffiche(goal) : null;
   // Les deux autocollants proposés sous les tuiles, celui déjà choisi en premier.
   const [rangee, setRangee] = useState<string[]>(() => {
     const deja = avant?.imageType === 'autocollant' && avant.imageRef && AUTOCOLLANTS[avant.imageRef] ? avant.imageRef : 'etoile';
@@ -63,7 +73,7 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
     if (t === 'photo') { fichier.current?.click(); return; }
     // Retoucher la même tuile enlève l'image : elle reste facultative.
     if (type === t) { setType('aucune'); setNom(null); }
-    else { setType(t); setNom(t === 'dessin' ? Object.keys(DESSINS)[0] : rangee[0]); }
+    else { setType(t); setNom(t === 'dessin' ? dessins[0] : rangee[0]); }
     setPhoto(null);
   };
 
@@ -84,6 +94,11 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
     if (!rangee.includes(k)) setRangee([k, rangee[0]]);
     setNom(k);
     setPlanche(false);
+  };
+  const prendreDessin = (k: string) => {
+    if (!dessins.includes(k)) setDessins([k, dessins[0]]);
+    setNom(k);
+    setPoses(false);
   };
   const titre = avant ? 'Modifier la case' : 'Nouvelle case';
   const ligne = { position: 'absolute' as const, left: 12, width: 366, height: 48, borderBottom: '2px solid rgba(21,10,53,.18)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px', fontWeight: 600, fontSize: 16 };
@@ -149,12 +164,18 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
         setLecture(false);
       }} />
 
-      {type === 'dessin' && Object.entries(DESSINS).map(([k, v], n) => (
-        <button key={k} type="button" aria-label={v.nom} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
-          style={{ left: 12 + n * 127, top: 522 - r, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#fff', overflow: 'hidden' }}>
-          <svg viewBox="0 0 112 82" width="100%" height="100%"><Art depot={depot} type="dessin" nom={k} x={0} y={0} l={112} h={82} /></svg>
-        </button>
-      ))}
+      {type === 'dessin' && (
+        <>
+          {dessins.map((k, n) => (
+            <button key={k} type="button" aria-label={DESSINS[k].nom} aria-pressed={nom === k} onClick={() => setNom(k)} className="abs"
+              style={{ left: 12 + n * 127, top: 522 - r, width: 112, height: 86, padding: 0, border: `${nom === k ? 7 : 4}px solid ${nom === k ? '#5B2BE0' : ENCRE}`, background: '#fff', overflow: 'hidden' }}>
+              <svg viewBox="0 0 112 82" width="100%" height="100%"><Art depot={depot} type="dessin" nom={k} x={0} y={0} l={112} h={82} /></svg>
+            </button>
+          ))}
+          <button type="button" aria-label="Voir tous les dessins" onClick={() => setPoses(true)} className="abs"
+            style={{ left: 266, top: 522 - r, width: 112, height: 86, background: '#fff', border: `4px solid ${ENCRE}`, fontFamily: "'Dela Gothic One', sans-serif", fontWeight: 400, fontSize: 17, lineHeight: '22px' }}>Tout<br />voir</button>
+        </>
+      )}
       {type === 'autocollant' && (
         <>
           {rangee.map((k, n) => (
@@ -167,7 +188,14 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
             style={{ left: 266, top: 522 - r, width: 112, height: 86, background: '#fff', border: `4px solid ${ENCRE}`, fontFamily: "'Dela Gothic One', sans-serif", fontWeight: 400, fontSize: 17, lineHeight: '22px' }}>Tout<br />voir</button>
         </>
       )}
-      {type === 'aucune' && (
+      {type === 'aucune' && affiche && (
+        <button type="button" onClick={() => { setType('autocollant'); setNom(affiche); setPhoto(null); }} className="abs"
+          style={{ left: 12, top: 522 - r, width: 366, height: 86, padding: '0 12px 0 0', display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: `4px solid ${ENCRE}`, fontSize: 16, textAlign: 'left' }}>
+          <svg viewBox="0 0 96 78" width={96} height={78} aria-hidden="true"><ArtGoal cle={affiche} x={0} y={0} l={96} h={78} /></svg>
+          Prendre l&apos;image du goal
+        </button>
+      )}
+      {type === 'aucune' && !affiche && (
         <div className="abs" style={{ left: 0, width: 390, top: 536 - r, textAlign: 'center', fontWeight: 600, fontSize: 16, lineHeight: '25px' }}>
           Une image si tu veux.<br /><span style={{ color: '#5A5273' }}>Ta phrase suffit aussi.</span>
         </div>
@@ -191,6 +219,10 @@ export default function AddCase({ depot, goals, avant, annee: an, goalDepart, ph
       <button className="gros abs" disabled={!phrase.trim() || envoi || lecture} style={{ left: 12, top: 760 - d }}>
         {envoi || lecture ? 'Un instant…' : avant ? 'Enregistrer' : 'Ajouter à ma BD'}
       </button>
+      {poses && (
+        <Planche titre="Moi en dessin" choisi={nom} onChoisir={prendreDessin} onFermer={() => setPoses(false)}
+          choix={Object.entries(DESSINS).map(([cle, v]) => ({ cle, nom: v.nom, image: <svg width={112} height={100} viewBox={v.cadre.join(' ')} preserveAspectRatio="xMidYMid slice"><Art depot={depot} type="dessin" nom={cle} x={v.cadre[0]} y={v.cadre[1]} l={v.cadre[2]} h={v.cadre[3]} /></svg> }))} />
+      )}
       {planche && <Autocollants choisi={nom} onChoisir={prendre} onFermer={() => setPlanche(false)} />}
     </form>
   );

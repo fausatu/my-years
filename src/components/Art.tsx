@@ -4,6 +4,8 @@ import { AUTOCOLLANTS } from '../art/autocollants';
 import classe from '../art/classe';
 import film from '../art/film';
 import mer from '../art/mer';
+import { POSES } from '../art/poses';
+import { ArtGoal, estImageDeGoal } from './goals/art';
 import type { Depot, TypeImage } from '../lib/types';
 
 type Boite = [number, number, number, number];
@@ -12,6 +14,7 @@ export const DESSINS: Record<string, { nom: string; art: string; cadre: Boite; e
   main: { nom: 'Main levée', art: classe, cadre: [0, 0, 366, 320], entier: [0, 0, 366, 320] },
   mer: { nom: 'Face à la mer', art: mer, cadre: [0, 0, 366, 300], entier: [0, 0, 366, 300] },
 };
+for (const [k, p] of Object.entries(POSES)) DESSINS[k] = { ...p, cadre: [0, 0, 366, 320], entier: [0, 0, 366, 320] };
 export { AUTOCOLLANTS };
 
 /** Chaque copie d'un dessin reçoit ses propres identifiants, pour que les dégradés ne se mélangent pas. */
@@ -72,6 +75,8 @@ export function Art({ depot, type, nom, x, y, l, h, mode = 'cadre', apercu, zone
     );
   }
   if (type === 'autocollant') {
+    // Une case peut aussi porter l'image d'un goal.
+    if (nom && !AUTOCOLLANTS[nom] && estImageDeGoal(nom)) return <ArtGoal cle={nom} x={x} y={y} l={l} h={h} />;
     // Rayons violets derrière, l'autocollant en entier au milieu.
     return (
       <svg x={x} y={y} width={l} height={h} viewBox="-70 -68 140 136" preserveAspectRatio="xMidYMid meet" overflow="hidden">

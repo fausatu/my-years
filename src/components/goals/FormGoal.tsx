@@ -5,7 +5,9 @@ import { lignes } from '../../lib/texte';
 import type { Goal, Rythme, SaisieGoal } from '../../lib/types';
 import { DESSINS } from '../Art';
 import { ENCRE } from '../decor';
+import { ArtGoal, cleAffiche, imagesDeGoal } from './art';
 import { Tete } from './commun';
+import Planche from '../Planche';
 
 const RYTHMES: { v: Rythme; nom: string; aide: string }[] = [
   { v: 'une_fois', nom: 'Une seule fois', aide: 'Tu le vis, et c’est coché' },
@@ -39,6 +41,8 @@ export default function FormGoal({ annee, avant, onFermer, onEnregistrer }: Prop
   const [rythme, setRythme] = useState<Rythme>(avant?.rythme ?? 'une_fois');
   const [discret, setDiscret] = useState(avant?.discret ?? false);
   const [deja, setDeja] = useState(avant?.deja ?? 0);
+  const [affiche, setAffiche] = useState<string | null>(avant?.affiche ?? null);
+  const [planche, setPlanche] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const net = titre.trim();
@@ -50,7 +54,7 @@ export default function FormGoal({ annee, avant, onFermer, onEnregistrer }: Prop
     setEnvoi(true);
     setErreur('');
     try {
-      await onEnregistrer({ annee, titre: net, rythme, discret, deja, affiche: avant?.affiche ?? null, etapes: avant?.etapes ?? null });
+      await onEnregistrer({ annee, titre: net, rythme, discret, deja, affiche, etapes: avant?.etapes ?? null });
     } catch {
       setErreur('Pas enregistré. Vérifie le réseau et réessaie.');
       setEnvoi(false);
@@ -97,7 +101,14 @@ export default function FormGoal({ annee, avant, onFermer, onEnregistrer }: Prop
     <form onSubmit={envoyer} data-brouillon style={{ position: 'relative', height: 844 - d }}>
       <Tete titre={entete} onFermer={onFermer} />
       <button type="button" aria-label="Changer ma phrase" onClick={() => setEtape(1)} className="abs"
-        style={{ left: 12, top: 92, width: 366, height: 56, background: '#fff', border: `4.5px solid ${ENCRE}`, fontSize: 18, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', padding: '0 12px' }}>{net}</button>
+        style={{ left: 12, top: 92, width: 280, height: 56, background: '#fff', border: `4.5px solid ${ENCRE}`, fontSize: 18, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', padding: '0 12px' }}>{net}</button>
+      {avant?.affiche !== 'tomes' && (
+        <button type="button" aria-label="Choisir l'image" onClick={() => setPlanche(true)} className="abs"
+          style={{ left: 300, top: 92, width: 78, height: 70, padding: 0, background: '#fff', border: `4.5px solid ${ENCRE}` }}>
+          <svg viewBox="0 0 69 61" width="100%" height="100%" aria-hidden="true"><ArtGoal cle={cleAffiche({ affiche, rythme, id: avant?.id })} x={0} y={0} l={69} h={61} /></svg>
+        </button>
+      )}
+      <p className="abs" style={{ left: 300, top: 166, width: 78, margin: 0, textAlign: 'center', fontSize: 13, fontWeight: 600 }}>{avant?.affiche !== 'tomes' && 'Image'}</p>
       <h2 className="titre abs" style={{ left: 14, top: 200, margin: 0, fontSize: 22 }}>Ça se vit comment ?</h2>
       {RYTHMES.map((r, i) => (
         <button key={r.v} type="button" aria-pressed={rythme === r.v} onClick={() => setRythme(r.v)} className="abs"
@@ -128,6 +139,10 @@ export default function FormGoal({ annee, avant, onFermer, onEnregistrer }: Prop
       </div>
       {erreur && <p className="erreur abs" role="alert" style={{ left: 12, width: 366, top: 718 - d }}>{erreur}</p>}
       <button className="gros abs" disabled={envoi} style={{ left: 12, top: 746 - d }}>{envoi ? 'Un instant…' : avant ? 'Enregistrer' : 'Accrocher au mur'}</button>
+      {planche && (
+        <Planche titre="Image du goal" choisi={affiche} onChoisir={(k) => { setAffiche(k); setPlanche(false); }} onFermer={() => setPlanche(false)}
+          choix={imagesDeGoal().map((c) => ({ ...c, image: <ArtGoal cle={c.cle} x={0} y={0} l={112} h={100} /> }))} />
+      )}
     </form>
   );
 }
