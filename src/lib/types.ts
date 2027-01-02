@@ -47,7 +47,7 @@ export type Saisie = {
   photo?: Blob; // photo nouvellement choisie, pas encore enregistrée
 };
 
-export type Perso = { cle: string; nom: string; art: string };
+export type Perso = { cle: string; nom: string; art: string; groupe?: string; scene?: boolean };
 
 export interface Depot {
   moments(annee: number): Promise<Moment[]>;

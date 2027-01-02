@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { depot } from '../lib/depot';
 import { useManque } from '../lib/ecran';
 import { lirePerso } from '../lib/perso';
-import { ajouterPerso, AUTOCOLLANTS, Autocollant } from './Art';
+import { ajouterPerso, AUTOCOLLANTS, Autocollant, GROUPES } from './Art';
 import { BoutonFermer, ENCRE, Rayons } from './decor';
 
 const MOTS = ['waouh', 'ha-ha', 'yes', 'trop-bien', 'couronne', 'lunettes', 'chapeau-de-fete', 'noeud'];
@@ -10,7 +10,9 @@ const MOTS = ['waouh', 'ha-ha', 'yes', 'trop-bien', 'couronne', 'lunettes', 'cha
 function groupes(): [string, string[]][] {
   const cles = Object.keys(AUTOCOLLANTS);
   const tous: [string, string[]][] = [
-    ['Moi', cles.filter((k) => k.startsWith('moi/'))],
+    // « Moi » d'abord, puis les autres groupes personnels dans l'ordre du fichier.
+    ...[...new Set(['Moi', ...cles.map((k) => GROUPES[k]).filter(Boolean)])]
+      .map((g): [string, string[]] => [g, cles.filter((k) => GROUPES[k] === g)]),
     ['Mood', cles.filter((k) => k.startsWith('mood-'))],
     ['Mots et accessoires', MOTS],
     ['Le reste', cles.filter((k) => !k.startsWith('moi/') && !k.startsWith('mood-') && !MOTS.includes(k))],

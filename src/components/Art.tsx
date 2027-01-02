@@ -6,7 +6,7 @@ import film from '../art/film';
 import mer from '../art/mer';
 import { POSES } from '../art/poses';
 import { dessinDeGoal } from './goals/art';
-import type { Colle, Depot, TypeImage } from '../lib/types';
+import type { Colle, Depot, Perso, TypeImage } from '../lib/types';
 
 type Boite = [number, number, number, number];
 export const DESSINS: Record<string, { nom: string; art: string; cadre: Boite; entier: Boite }> = {
@@ -16,10 +16,15 @@ export const DESSINS: Record<string, { nom: string; art: string; cadre: Boite; e
 };
 for (const [k, p] of Object.entries(POSES)) DESSINS[k] = { ...p, cadre: [0, 0, 366, 320], entier: [0, 0, 366, 320] };
 export { AUTOCOLLANTS };
+/** Le groupe de chaque autocollant personnel, tel que l'indique le fichier importé. */
+export const GROUPES: Record<string, string> = {};
 
-/** Ajoute les autocollants personnels, reçus de la base une fois connecté. */
-export function ajouterPerso(liste: { cle: string; nom: string; art: string }[]) {
-  for (const a of liste) AUTOCOLLANTS[a.cle] = { nom: a.nom, art: a.art };
+/** Ajoute les dessins personnels, reçus une fois connecté. Une scène rejoint les dessins pleine case. */
+export function ajouterPerso(liste: Perso[]) {
+  for (const a of liste) {
+    if (a.scene) DESSINS[a.cle] = { nom: a.nom, art: a.art, cadre: [0, 0, 366, 320], entier: [0, 0, 366, 320] };
+    else { AUTOCOLLANTS[a.cle] = { nom: a.nom, art: a.art }; GROUPES[a.cle] = a.groupe || 'Moi'; }
+  }
 }
 
 /** Le dessin montré par une case, s'il y en a un (un dessin de Fausat ou l'image d'un goal). */
